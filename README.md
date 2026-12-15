@@ -51,6 +51,10 @@ See the masked data after a build:
 python -c "import duckdb; print(duckdb.connect('var/serving.duckdb', read_only=True).sql('select customer_id, first_name, country from masked.customer limit 3'))"
 ```
 
+## Settings
+Nothing is required. To change a setting or choose an AI provider, copy `.env.example` to `.env.local`, edit it and run
+`chmod 600 .env.local`. Git ignores that file, so keys stay private. A real environment variable overrides it.
+
 ## If something fails
 | Symptom | Fix |
 |---|---|

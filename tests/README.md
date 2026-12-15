@@ -9,6 +9,7 @@ Run with `./verify.sh`, or `pytest` for the tests alone.
 | `test_data.py::test_build_fails_closed` | an untagged or wrongly tagged column stops the build | A9 |
 | `test_data.py::test_each_rule_carries_its_control` | every rule reaches the service with its control | part of A14 |
 | `test_data.py::test_a_rule_naming_an_unknown_control_fails_the_build` | a missing control stops the load | A16 |
+| `test_config.py` | defaults, `.env.local` precedence, bad values, the key never printed, file permissions | A13, part of A19 |
 | `test_analysis.py` | writes, hidden tables, file functions, uncheckable and row-level SQL are detected | facts for A3-A6 |
 | dbt tests in `dbt/` | unique and non-null keys, invoice to customer link, row counts | |
 
