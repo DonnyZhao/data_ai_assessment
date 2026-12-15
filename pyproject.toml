@@ -26,3 +26,6 @@ ignore = ["S101"]
 files = ["src"]
 strict = true
 ignore_missing_imports = true
+
+[tool.setuptools.package-data]
+governed_sql = ["*.cedar"]
