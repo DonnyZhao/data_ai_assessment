@@ -8,9 +8,9 @@ data, then allows it, refuses it or asks a second person, and records the outcom
 ## Where the build stands
 | Stage | What it does | State |
 |---|---|---|
-| 1. Load | sample and policy data into DuckDB, masked by dbt column tags | **works** |
-| 2. Ask | a question runs through one service: Cedar rules decide, the read-only executor runs, the audit chain records | **works** (web page) |
-| 3. Govern | a held question waits for a second person, who approves or rejects it; the requester then runs it once | **works** (web page) |
+| 1. ETL | sample and policy data into DuckDB, masked by dbt column tags | **works** |
+| 2. Text-to-SQL | a question runs through one service: Cedar rules decide, the read-only executor runs, the audit chain records | **works** (web page) |
+| 3. AI governance | a held question waits for a second person, who approves or rejects it; the requester then runs it once | **works** (web page) |
 
 ## Run it
 Needs Python 3.11 or later (3.12 used here). No key or account. Run from the repository root.

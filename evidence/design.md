@@ -11,13 +11,13 @@ outcome is recorded.
 
 ```mermaid
 flowchart LR
-    subgraph load [1. Load]
+    subgraph load [1. ETL]
         S[Seeds: sample and policy data] --> DBT[dbt: mask by tag, transform, test] --> D[(DuckDB: masked data only)]
     end
-    subgraph ask [2. Ask]
+    subgraph ask [2. Text-to-SQL]
         U[Analyst] --> Q[SQL source: saved, or a configured LLM provider]
     end
-    subgraph govern [3. Govern]
+    subgraph govern [3. AI governance]
         A[Understand the SQL] --> P[Apply rules]
         P -- suspected only --> H[Second-person approval]
         H --> P
