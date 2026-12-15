@@ -38,3 +38,15 @@
 - **Alternatives:** require a model key; ship a local model (large download).
 - **Consequence:** no live AI is shown, and model accuracy is not tested. A live model is a later addition behind the
   same entry point.
+
+## D7. A human only for suspected queries
+- **Context:** approving every AI-written query would not scale, and reviewers would stop reading them.
+- **Decision:** safe queries run, clearly unsafe ones are refused, and only suspected ones are held.
+- **Alternatives:** approve all AI SQL (slow, rubber-stamping); no human (no judgement on sensitive use).
+- **Consequence:** the definition of "suspected" carries the risk, so it is written as rules and tested.
+
+## D8. Export the policy reference once, from the owner's catalogue
+- **Context:** the owner already keeps AI governance controls in Postgres on EC2.
+- **Decision:** export the needed rows to a reviewed seed file.
+- **Alternatives:** query Postgres at run time (needs credentials, breaks a clean checkout); write our own only.
+- **Consequence:** a snapshot that can go stale, and it becomes public with the repository.

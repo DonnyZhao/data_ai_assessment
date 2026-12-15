@@ -18,7 +18,7 @@ Paraphrased from the exercise brief. `spec.md` says how each is met, `plan.md` i
 | B11 | easy to navigate | `README.md`, `src/`, `tests/`, `examples/`, `dbt/`, `evidence/` | holds; examples/ not yet used |
 | B12 | explain build, verify and promotion through CI/CD into cloud delivery | `evidence/design-detail.md` | drafted |
 | B13 | no paid keys or private credentials for the core path | DuckDB, SQLite, saved answers | holds |
-| B14 | synthetic, sample or public data only | public Chinook sample | holds |
+| B14 | synthetic, sample or public data only | public Chinook sample; policy references name public regulations | holds |
 | B15 | AI coding agents as the main implementation tool | Claude Code | holds |
 | B16 | public repository | made public after the owner's review | not yet |
 | B17 | regular incremental commits, history never rewritten | one or more commits per phase | holds so far |

@@ -2,14 +2,14 @@
 
 | | |
 |---|---|
-| Version | 1.1, **draft for the owner's review** |
+| Version | 1.2, **draft for the owner's review** |
 | Owner | repository owner |
 | Built today | stage 1, load. Everything else is specified, not built |
 
 ## Summary
 AI can write SQL, but it cannot be trusted to run it. An analyst asks a data question; the service checks what the
 AI-written SQL would do, using column tags that data owners keep in dbt; it then returns rows, refuses with a reason,
-or holds the query for a second person. Every outcome is recorded.
+or, only for a suspected query, holds it for a second person. Every outcome is recorded.
 
 ## 1. Scope
 | In scope | Out of scope |
@@ -42,6 +42,18 @@ flowchart TD
     H -- rejected or expired --> R
     R & H & O --> L[(audit)]
 ```
+
+### 3.1 When a human is involved
+Being written by AI does not by itself send a query to a person. Each query takes one of three lanes:
+
+| Lane | Which queries | Human |
+|---|---|---|
+| run | passes every rule and is not suspected (most queries) | none |
+| refuse | breaks R1-R5 or R8: clearly unsafe | none, and no approval can override |
+| hold | **suspected**: permitted in form, but exposes confidential data at row level (R6, section 5.1) | a second person |
+
+"Suspected" is decided by fixed rules, not by a model's opinion, so the same query always takes the same lane.
+A new kind of suspicion is added as a rule, with a test.
 
 ## 4. Data contract
 Source: the public Chinook sample (MIT). The customers are fictitious.
@@ -84,10 +96,24 @@ A query is row level when it uses a confidential column **and** either:
 
 This reduces inference; it does not remove it (section 10).
 
+### 5.2 AI policy reference
+The controls that rules refer to come from the owner's AI governance catalogue (DATAP.AI, Postgres on EC2).
+
+| Topic | Requirement |
+|---|---|
+| how | a one-off, read-only export to `dbt/seeds/ai_policy_reference.csv`, loaded by `dbt seed` |
+| what | only controls a rule refers to, from APRA CPS 230, CPS 234, CPG 235, ASIC REP 798 and the Privacy Act APPs: id, framework, control name, source link |
+| not exported | tenant settings, user or customer data, credentials, internal labels that are not a real publication |
+| review | the owner reads the CSV before it is committed, because the repository will be public |
+| run time | no connection to Postgres or EC2; the repository holds no credential |
+| link to rules | `policy_controls.csv` names each control by id; a missing id fails the build |
+
+**State:** not exported yet. Today `policy_controls.csv` holds our own short topics, marked `unverified`.
+
 ## 6. Approval
 | State | Reached when | Next |
 |---|---|---|
-| pending | R6 applies | approved, rejected, expired |
+| pending | a suspected query (R6) | approved, rejected, expired |
 | approved | a different person with role `approver` agrees | used, expired |
 | used | the requester ran it, once | none |
 | rejected, expired | | none |
@@ -144,3 +170,5 @@ from the end. Roles are self-declared. Saved answers say nothing about model acc
 | A13 | an invalid setting | the service starts | stops, runs nothing | 4 |
 | A14 | any verdict | returned | names rule and control; no entry means refused | 2 |
 | A15 | a query | tries to read audit or approvals | it cannot; only the executor opens data for queries | 2 |
+| A16 | a rule naming a control | the control is not in the policy reference | build fails | 2 |
+| A17 | an AI-written query that is not suspected | asked | rows with no human step | 2 |

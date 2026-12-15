@@ -19,7 +19,7 @@ flowchart LR
     end
     subgraph govern [3. Govern]
         A[Understand the SQL] --> P[Apply rules]
-        P -- sensitive --> H[Second-person approval]
+        P -- suspected only --> H[Second-person approval]
         H --> P
         P -- allow --> E[Read-only run]
         P --> L[(SQLite: audit and approvals)]
@@ -35,7 +35,7 @@ flowchart LR
 | Ask | Outcome |
 |---|---|
 | total sales by country | **allow** |
-| list each invoice total | **ask** a second person |
+| list each invoice total (suspected) | **ask** a second person |
 | delete invoices, read a file or a raw table | **refuse** |
 
 ## Four principles

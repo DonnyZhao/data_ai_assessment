@@ -36,9 +36,9 @@ flowchart LR
 - **Review:** `dbt/README.md`, `dbt/models/masked/schema.yml`, `dbt/seeds/policy_controls.csv`.
 
 ### Phase 2: ask
-- **Delivers, in commit order:** saved questions in `examples/`; SQL analysis; Cedar rules R1-R5, R7, R8; read-only
+- **Delivers, in commit order:** the AI policy reference export (owner reviews the CSV); saved questions in `examples/`; SQL analysis; Cedar rules R1-R5, R7, R8; read-only
   executor; SQLite audit chain; one entry point; command line; `make demo`.
-- **Criteria:** A1-A5, A8, A11, A14, A15.
+- **Criteria:** A1-A5, A8, A11, A14-A17.
 - **Tests first:** golden questions; hostile SQL (writes, base tables, file functions, hidden in subqueries and CTEs);
   an edited audit record; a rule with no catalogue entry.
 - **Done when:** one question is answered and one refused, both recorded.
@@ -69,6 +69,7 @@ flowchart LR
 | Cedar library behaves differently than expected | rules blocked | try it first in phase 2; fall back to Python and record why |
 | the analysis misses a way to read a column | confidential data without approval | refuse unknown constructs; hostile cases; only masked data is served |
 | documents drift from code | reviewer misled | traceability updated in each phase |
+| EC2 export unavailable | rules lack real control ids | keep our own topics, marked `unverified`, and say so |
 | unverified control references | a claim a bank would reject | marked `unverified`; owner checks before publishing |
 
 ## If late
