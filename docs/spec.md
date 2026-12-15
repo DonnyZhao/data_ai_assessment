@@ -236,6 +236,11 @@ The controls that rules refer to come from the owner's AI governance catalogue (
 | used | the requester ran it, once | none |
 | rejected, expired | | none |
 
+In this build: a held query (R6, or a reviewer's doubt) creates a request with its checked SQL and its hash. `approve` and
+`reject` need the role `approver` and a different person from the requester. `release` is for the requester only, runs the
+checked SQL once, and refuses if the SQL changed (hash), the request expired, it was already used, or the rules no longer
+allow it. Every step, and every refusal, is a record in the audit chain. Roles and user names are self-declared.
+
 A request expires after 3600 seconds by default. It is tied to the requester and to a hash of the **checked** SQL;
 the submitted text is stored beside it. All rules run again before execution. Approval never unmasks personal data.
 

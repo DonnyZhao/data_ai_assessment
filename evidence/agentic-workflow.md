@@ -79,3 +79,6 @@ written inside the build window but is informed by that attempt; the sample data
   control and that the policy seed is read first. The gate was added with the catalogue check before every call. The
   agent also recorded allowed calls under one fixed rule's control, which the owner's point showed to be wrong: the call
   is governed by several rules, so the record now lists the seed's controls for all of them.
+- Building phase 3, a hand-edit script failed on a wrong argument count and left the files untouched; a second one failed
+  on a stale assumption. Both were caught because the tests had been written first and failed for the right reason. A
+  lifecycle test also expected the audit trail without the refused second release it deliberately provokes.

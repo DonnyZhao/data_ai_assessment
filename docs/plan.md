@@ -69,8 +69,8 @@ database only. **Queries see changes after `python -m governed_sql.pipeline`**, 
 ## Phase 3: govern
 | Step | What | Files | Check | Criteria | State |
 |---|---|---|---|---|---|
-| 3.1 | hold suspected queries (R6) | `rules.cedar` | each row of spec 5.1 | A6 | to do |
-| 3.2 | approve, reject, expire, run once | `store.py`, `service.py`, `cli.py` | self-approval and changed SQL refused | A7 | to do |
+| 3.1 | hold suspected queries (R6) | `rules.cedar` | each row of spec 5.1 | A6 | built, to review |
+| 3.2 | approve, reject, expire, run once | `store.py`, `service.py`, `cli.py` | self-approval and changed SQL refused | A7 | built, to review |
 
 ## Phase 4: operate
 | Step | What | Check | Criteria | State |

@@ -20,6 +20,7 @@ Run with `./verify.sh`, or `pytest` for the tests alone.
 | `test_ui.py` | the browser page answers, holds, refuses and shows the SQL, rule and control; skipped when streamlit is not installed | A1, A3-A6 |
 | `test_sources.py` (decline) | a model that says CANNOT_ANSWER is a recorded refusal, not a made-up ALLOW | D16 |
 | `test_policy.py` (R9) | 13 requests to change data are refused by their words; 6 ordinary questions are not; no model is called | A20 |
+| `test_approvals.py` | pending, approved, used, rejected, expired; no self-approval; only an approver; only the requester releases; once only; changed SQL and changed rules refused; every step recorded | A6, A7 |
 | `test_ai_calls.py` | one audit record per model call, before the call; personal data is never sent (R11); the seed is read first and a missing control stops the call; no key or prompt stored | A22 |
 | `test_review.py` | a second model can hold an answer, never loosen one; unclear or failing reviewer holds | D16 |
 | `test_sources.py` | saved source needs no key; provider SQL goes through the same rules; no key in prompts or errors | A17, A18 |

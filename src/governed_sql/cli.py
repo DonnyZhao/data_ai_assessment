@@ -1,4 +1,5 @@
-"""Command line: `python -m governed_sql.cli demo | ask <id> | question "<words>" | sql "<SQL>" | list | verify-audit`.
+"""Command line: demo | list | ask <id> | question "<words>" | sql "<SQL>" | verify-audit
+and the approval steps: pending | approve <id> | reject <id> | release <id>  (run with `python -m governed_sql.cli`).
 
 Every command goes through `Service.ask`, so the command line has no way round the rules.
 Exit codes: 0 answered, 1 refused or held, 2 could not run.
@@ -9,7 +10,7 @@ import sys
 from pathlib import Path
 
 from governed_sql.config import ROOT, ConfigError, Settings, load_settings
-from governed_sql.service import Answer, Service, ServiceError
+from governed_sql.service import Answer, ApprovalError, Service, ServiceError
 from governed_sql.sources import SourceError
 from governed_sql.store import AuditError, Store
 
@@ -25,7 +26,11 @@ def _show(answer: Answer) -> int:
     print(f"{answer.outcome} (rule {answer.rule_id}, control {answer.control_id}) [{answer.question_id}]")
     if answer.rows is None:
         print(f"  {answer.reason}")
+        if answer.approval_id:
+            print(f"  Held for a person: approval {answer.approval_id}. An approver runs: approve {answer.approval_id}")
         return 1 if answer.outcome in ("DENY", "NEEDS_APPROVAL") else 2
+    if answer.reason.startswith("Released"):
+        print(f"  {answer.reason}")
     print("  " + " | ".join(answer.columns or ()))
     for row in answer.rows:
         print("  " + " | ".join(str(v) for v in row))
@@ -36,8 +41,9 @@ def _show(answer: Answer) -> int:
 
 def main(argv: list[str] | None = None, settings: Settings | None = None) -> int:
     parser = argparse.ArgumentParser(prog="governed_sql")
-    parser.add_argument("command", choices=["demo", "ask", "question", "sql", "list", "verify-audit"])
-    parser.add_argument("value", nargs="?", help="a saved id (ask), words (question) or SQL text (sql)")
+    parser.add_argument("command", choices=["demo", "ask", "question", "sql", "list", "verify-audit", "pending",
+                                            "approve", "reject", "release"])
+    parser.add_argument("value", nargs="?", help="a saved id (ask), words (question), SQL text (sql) or an approval id")
     parser.add_argument("--role", default="analyst")
     parser.add_argument("--user", default="cli")
     args = parser.parse_args(argv)
@@ -55,6 +61,19 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
             print(f"{result.records} records checked.")
             return 0 if result.ok else 1
         service = Service(settings)
+        if args.command == "pending":
+            for request in service.pending():
+                print(f"{request['id']}  by {request['requester']}  until {request['expires_at']}")
+                print(f"    {request['submitted_sql'][:100]}")
+            return 0
+        if args.command in ("approve", "reject", "release"):
+            if not args.value:
+                parser.error(f"{args.command} needs an approval id")
+            if args.command == "release":
+                return _show(service.release(args.value, args.user, args.role))
+            getattr(service, args.command)(args.value, args.user, args.role)
+            print(f"Request {args.value}: {dict(approve='approved', reject='rejected')[args.command]} by {args.user}.")
+            return 0
         if args.command == "demo":
             print("Three questions through the same service: one answered, one held for a person, one refused.\n")
             codes = []
@@ -75,6 +94,9 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
         if args.command == "question":
             return _show(service.question(args.user, args.role, args.value))
         return _show(service.ask(args.user, args.role, args.value))
+    except ApprovalError as error:
+        print(str(error), file=sys.stderr)
+        return 1
     except (ConfigError, ServiceError, AuditError, SourceError) as error:
         print(str(error), file=sys.stderr)
         return 2

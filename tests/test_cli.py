@@ -77,3 +77,30 @@ def test_a_question_in_words_uses_the_saved_source_without_a_key(settings: Setti
     assert "USA" in capsys.readouterr().out
     assert cli.main(["question", "Something nobody saved"], settings=settings) == 2
     assert "no saved answer" in capsys.readouterr().err
+
+
+def test_a_held_question_can_be_approved_and_released_from_the_command_line(
+        settings: Settings, capsys: pytest.CaptureFixture[str]) -> None:
+    """A6, A7 through the command line."""
+    assert cli.main(["ask", "sales-by-country", "--user", "ana"], settings=settings) == 1
+    held = capsys.readouterr().out
+    approval_id = held.split("approval ")[1].split()[0].strip(".")
+    assert cli.main(["pending"], settings=settings) == 0 and approval_id in capsys.readouterr().out
+    assert cli.main(["approve", approval_id, "--user", "ana", "--role", "approver"], settings=settings) == 1
+    assert "own request" in capsys.readouterr().err
+    assert cli.main(["release", approval_id, "--user", "ana"], settings=settings) == 1
+    assert "not approved" in capsys.readouterr().err
+    assert cli.main(["approve", approval_id, "--user", "bob", "--role", "approver"], settings=settings) == 0
+    assert cli.main(["release", approval_id, "--user", "ana"], settings=settings) == 0
+    assert "Released after approval by bob" in capsys.readouterr().out
+    assert cli.main(["release", approval_id, "--user", "ana"], settings=settings) == 1
+    assert "already used" in capsys.readouterr().err
+
+
+def test_a_request_can_be_rejected(settings: Settings, capsys: pytest.CaptureFixture[str]) -> None:
+    cli.main(["ask", "customer-emails", "--user", "ana"], settings=settings)
+    approval_id = capsys.readouterr().out.split("approval ")[1].split()[0].strip(".")
+    assert cli.main(["reject", approval_id, "--user", "bob", "--role", "approver"], settings=settings) == 0
+    capsys.readouterr()
+    assert cli.main(["pending"], settings=settings) == 0
+    assert approval_id not in capsys.readouterr().out
