@@ -164,3 +164,12 @@
   with the controls from the seed. Personal data in what is sent (R11) stops the call.
 - **Alternatives:** gate only the SQL (what failed to cover the call itself); log calls without deciding (no control).
 - **Consequence:** one extra record per model call; R11 is a pattern list, so names and addresses are not recognised.
+
+## D20. Snowflake is a planned second target, not part of this build
+- **Context:** the owner asked for a step that connects to Snowflake and repeats the DuckDB work there.
+- **Decision:** recorded as phase 6 in the plan, with checks. Not built in the three-hour window.
+- **Why not now:** it needs an account and a key (B13 forbids that on the core path), nothing could be tested against a real
+  warehouse in the time left, and an untested connector would weaken the claim that everything here is verified.
+- **Why it is cheap later:** the models are plain dbt SQL with the standard layers; the rules and the approval flow do not
+  touch the database; only masking, the executor and the SQL dialect change (`docs/standards.md` section 3).
+- **Raised by:** the owner.

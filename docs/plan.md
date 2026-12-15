@@ -79,6 +79,24 @@ database only. **Queries see changes after `python -m governed_sql.pipeline`**, 
 | 4.2 | settings and query limits | bad value stops; slow query is stopped | A13 | to do |
 | 4.3 | runbook `evidence/operate.md` | every failure in spec section 8 has a recovery | B7 | built |
 
+## Phase 6: Snowflake as a second target (planned, after the submission; needs an account)
+The same load, rules and approval flow, with Snowflake in place of DuckDB. It is **not** part of the three-hour build: it
+needs an account and a key, which the core path must never need (B13), and it could not be tested in the time left.
+`docs/standards.md` section 3 already lists what changes.
+
+| Step | What | Check | State |
+|---|---|---|---|
+| 6.1 | a `snowflake` dbt target (`dbt-snowflake`, key-pair login from the environment); the same models, tests and standards run on it | `dbt build --target snowflake` passes the same 110 data tests | planned |
+| 6.2 | masking done by Snowflake: a masking policy per `personal` tag, replacing the `masked_select` macro on this target | a role without the privilege sees `***` or the hash; the same contract test as DuckDB | planned |
+| 6.3 | a warehouse executor behind the same interface: read-only role, `STATEMENT_TIMEOUT_IN_SECONDS`, row limit, query tag | the executor tests pass against a Snowflake test schema | planned |
+| 6.4 | SQL dialect: the analysis parses as `snowflake`; the function allowlist is rechecked for Snowflake names | every `test_analysis` and `test_policy` case runs for both dialects | planned |
+| 6.5 | row access policies replace the missing row-level control (D12) | a user sees only the rows their role allows | planned |
+| 6.6 | CI job that runs 6.1 to 6.4 only when Snowflake secrets are present (never on a fork or without them) | the default job still needs no secrets | planned |
+
+What stays the same: Cedar rules, the approval lifecycle, the audit log (SQLite here; a Snowflake table or the bank's
+log platform there), the Streamlit page, and the model-call governance. What the owner decides first: account and role
+design, where the key lives, and whether the audit log moves.
+
 ## Phase 5: submit
 | Step | What | Check | State |
 |---|---|---|---|
