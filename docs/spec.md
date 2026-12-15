@@ -69,6 +69,10 @@ The service takes SQL from a **SQL source**. Nothing downstream knows or trusts 
   is why names are spelled out and every column is defined. **It never carries data values.**
 - Whatever a source returns is untrusted and goes through the same rules, hold and audit as any other SQL.
 - The audit record names the source, and for a provider its name and model. Keys are never logged or stored.
+- **Optional reviewer:** a second model, set by `GOVSQL_REVIEW_*`, is shown the question, the SQL and the names (no data)
+  and answers OK or REJECT. It runs only when the rules already say ALLOW. A REJECT, or no usable answer, holds the query
+  for a person (rule id `REVIEW`). It can never turn a refusal or a hold into an answer. It checks that the SQL answers
+  the question; the rules still decide what may run.
 - If no provider is configured, or it fails, the service says so and refuses. It does not fall back silently.
 - The saved answers were written by the coding agent during the build. They are not captured from a product model.
 

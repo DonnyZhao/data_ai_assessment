@@ -53,3 +53,6 @@ written inside the build window but is informed by that attempt; the sample data
   the rules, so the question is held for a person. Found only by trying a live model.
 - The function list for R4 had no `strftime` or `date_part`, so a plain "invoices per month" question was refused.
   Three date functions were added with a test. The list was the agent's proposal and the owner has not confirmed it.
+- The owner's Google key for the reviewer was rejected with `CONSUMER_SUSPENDED` (the Google project is suspended). The
+  reviewer code was proved live against the other endpoint instead, and the Gemini lines were left commented in
+  `.env.local` until a working key is supplied. Gemini itself was not tested.

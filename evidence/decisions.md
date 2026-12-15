@@ -127,3 +127,13 @@
 - **Alternatives:** a separate catalogue tool (one more system); documentation only (it drifts).
 - **Consequence:** adding a column means writing its definition. That is the point.
 - **Raised by:** the owner ("foundation to use AI for text-to-SQL").
+
+## D16. An optional second model reviews the first model's SQL, and can only tighten
+- **Context:** in the live trial a model answered "total sales" with an invoice count. The rules allowed it, because it was
+  a valid, public query. Nothing checked that it answered the question.
+- **Decision:** an optional reviewer model (any OpenAI-compatible endpoint) reads the question, the SQL and the names, and
+  says OK or REJECT. It runs only on an ALLOW. A REJECT, an error or an unclear answer holds the query (rule `REVIEW`).
+- **Alternatives:** let the reviewer decide (a model would then control access; rejected); no reviewer (the wrong answer
+  above gets through).
+- **Consequence:** one more call and some false holds. Fail closed means a reviewer outage holds model-written answers.
+- **Raised by:** the owner.

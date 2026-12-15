@@ -31,6 +31,15 @@ class Settings:
     llm_model: str = ""
     llm_api_key: str = field(default="", repr=False)
     llm_timeout_seconds: int = 20
+    review_base_url: str = ""
+    review_model: str = ""
+    review_api_key: str = field(default="", repr=False)
+    review_timeout_seconds: int = 20
+
+    @property
+    def review_enabled(self) -> bool:
+        """A second model reviews the SQL the first one wrote, when both settings are present."""
+        return bool(self.review_base_url and self.review_model)
 
     @property
     def build_db(self) -> Path:
@@ -70,7 +79,7 @@ def read_env_file(path: Path) -> dict[str, str]:
             value = value[1:-1]
         if name.startswith(PREFIX):
             values[name] = value
-    if values.get(f"{PREFIX}LLM_API_KEY") and path.stat().st_mode & 0o077:
+    if (values.get(f"{PREFIX}LLM_API_KEY") or values.get(f"{PREFIX}REVIEW_API_KEY")) and path.stat().st_mode & 0o077:
         raise ConfigError(f"{path.name} holds a key and other users can read it: run chmod 600 {path.name}")
     return values
 
@@ -97,6 +106,14 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | None = 
         if not model:
             raise ConfigError("GOVSQL_LLM_MODEL is required when the source is provider")
 
+    review_url = merged.get("GOVSQL_REVIEW_BASE_URL", "")
+    review_model = merged.get("GOVSQL_REVIEW_MODEL", "")
+    if review_url or review_model:
+        if not review_url.startswith(("http://", "https://")):
+            raise ConfigError("GOVSQL_REVIEW_BASE_URL must be an http or https address when a reviewer is set")
+        if not review_model:
+            raise ConfigError("GOVSQL_REVIEW_MODEL is required when a reviewer is set")
+
     return Settings(
         state_dir=Path(merged.get("GOVSQL_STATE_DIR") or ROOT / "var").resolve(),
         row_limit=number("GOVSQL_ROW_LIMIT", 100, 1, 1000),
@@ -108,4 +125,8 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | None = 
         llm_model=model,
         llm_api_key=merged.get("GOVSQL_LLM_API_KEY", ""),
         llm_timeout_seconds=number("GOVSQL_LLM_TIMEOUT_SECONDS", 20, 1, 120),
+        review_base_url=review_url,
+        review_model=review_model,
+        review_api_key=merged.get("GOVSQL_REVIEW_API_KEY", ""),
+        review_timeout_seconds=number("GOVSQL_REVIEW_TIMEOUT_SECONDS", 20, 1, 120),
     )

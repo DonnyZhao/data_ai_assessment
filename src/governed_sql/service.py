@@ -3,6 +3,7 @@
 Order: decide (rules) -> run (only if allowed) -> record -> return. If the record cannot be written, no rows are
 returned. Nothing outside this function reaches the data.
 """
+import dataclasses
 import json
 import uuid
 from dataclasses import dataclass
@@ -12,7 +13,7 @@ from governed_sql import executor
 from governed_sql.config import Settings
 from governed_sql.executor import ExecutionError
 from governed_sql.policy import Decision, decide
-from governed_sql.sources import provider_sql, saved_sql
+from governed_sql.sources import SourceError, provider_sql, review_sql, saved_sql
 from governed_sql.store import Store
 
 
@@ -43,9 +44,12 @@ class Service:
         self._controls = bundle["controls"]
         self.store = Store(settings.records_db)
 
-    def ask(self, user: str, role: str, sql: str, question_id: str | None = None) -> Answer:
+    def ask(self, user: str, role: str, sql: str, question_id: str | None = None,
+            reviewed_against: str | None = None) -> Answer:
         question_id = question_id or uuid.uuid4().hex[:12]
         decision = decide(role, sql, self._views, self._controls)
+        if decision.outcome == "ALLOW" and reviewed_against and self.settings.review_enabled:
+            decision = self._review(decision, reviewed_against, sql)
         if decision.outcome != "ALLOW":
             self._record(user, role, question_id, sql, decision, decision.outcome)
             return self._answer(question_id, decision)
@@ -62,7 +66,19 @@ class Service:
         """A question in words: the configured source writes the SQL, then `ask` treats it like any other SQL."""
         sql = provider_sql(self.settings, self._views, text) if self.settings.sql_source == "provider" \
             else saved_sql(text)
-        return self.ask(user, role, sql)
+        return self.ask(user, role, sql, reviewed_against=text if self.settings.sql_source == "provider" else None)
+
+    def _review(self, decision: Decision, question: str, sql: str) -> Decision:
+        """The second model can only make an ALLOW stricter: a no, or no answer, holds it for a person."""
+        try:
+            review = review_sql(self.settings, self._views, question, sql)
+        except SourceError as error:
+            return dataclasses.replace(decision, outcome="NEEDS_APPROVAL", rule_id="REVIEW", sql=None,
+                                       reason=f"The reviewer gave no usable answer, so a person must look: {error}")
+        if review.ok:
+            return decision
+        return dataclasses.replace(decision, outcome="NEEDS_APPROVAL", rule_id="REVIEW", sql=None,
+                                   reason=f"The reviewer doubts this SQL answers the question: {review.reason}")
 
     def _record(self, user: str, role: str, question_id: str, submitted: str, decision: Decision, outcome: str,
                 row_count: int | None = None) -> None:

@@ -25,3 +25,9 @@ control: it never reached the data it should not, because the rules and the read
 
 What it does not show: eleven questions are not an accuracy measure; the model was not asked for hard joins; one model
 was tried once; answers are not checked against a known-correct result.
+
+## Reviewer trial (a second model reads the first one's SQL)
+Gemini 2.5 Flash was the intended reviewer, but Google rejected the key (project suspended). The mechanism was tried with
+`gpt-5.1` as a stand-in. It said OK for customers per country, invoices per customer and invoices per month in 2011, and
+REJECT for the earlier "total sales by country" SQL: "counts invoices instead of summing total_amount". That is the wrong
+answer the rules alone had allowed. Four cases are not a measure of how often a reviewer is right.
