@@ -1,0 +1,72 @@
+"""The one entry point. Every question, from a person, a saved answer or a model, goes through `ask`.
+
+Order: decide (rules) -> run (only if allowed) -> record -> return. If the record cannot be written, no rows are
+returned. Nothing outside this function reaches the data.
+"""
+import json
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from governed_sql import executor
+from governed_sql.config import Settings
+from governed_sql.executor import ExecutionError
+from governed_sql.policy import Decision, decide
+from governed_sql.store import Store
+
+
+class ServiceError(Exception):
+    """The service cannot start, for example because the data has not been loaded."""
+
+
+@dataclass(frozen=True)
+class Answer:
+    question_id: str
+    outcome: str  # ALLOW, DENY, NEEDS_APPROVAL or FAILED
+    rule_id: str
+    reason: str
+    control_id: str
+    control_name: str
+    columns: tuple[str, ...] | None = None
+    rows: list[tuple[Any, ...]] | None = None
+    truncated: bool = False
+
+
+class Service:
+    def __init__(self, settings: Settings) -> None:
+        if not (settings.serving_db.exists() and settings.bundle.exists()):
+            raise ServiceError("The data is not loaded. Run: python -m governed_sql.pipeline")
+        bundle = json.loads(settings.bundle.read_text(encoding="utf-8"))
+        self.settings = settings
+        self._views = bundle["views"]
+        self._controls = bundle["controls"]
+        self.store = Store(settings.records_db)
+
+    def ask(self, user: str, role: str, sql: str, question_id: str | None = None) -> Answer:
+        question_id = question_id or uuid.uuid4().hex[:12]
+        decision = decide(role, sql, self._views, self._controls)
+        if decision.outcome != "ALLOW":
+            self._record(user, role, question_id, sql, decision, decision.outcome)
+            return self._answer(question_id, decision)
+        assert decision.sql is not None
+        try:
+            result = executor.run(self.settings, decision.sql)
+        except ExecutionError as error:
+            self._record(user, role, question_id, sql, decision, "FAILED")
+            return self._answer(question_id, decision, outcome="FAILED", reason=str(error))
+        self._record(user, role, question_id, sql, decision, "ALLOW", len(result.rows))
+        return self._answer(question_id, decision, result)
+
+    def _record(self, user: str, role: str, question_id: str, submitted: str, decision: Decision, outcome: str,
+                row_count: int | None = None) -> None:
+        self.store.record(event="ask", user=user, role=role, question_id=question_id, submitted_sql=submitted,
+                          checked_sql=decision.sql, decision=outcome, rule_id=decision.rule_id,
+                          control_id=decision.control_id, row_count=row_count)
+
+    @staticmethod
+    def _answer(question_id: str, decision: Decision, result: executor.Rows | None = None, outcome: str | None = None,
+                reason: str | None = None) -> Answer:
+        return Answer(question_id, outcome or decision.outcome, decision.rule_id, reason or decision.reason,
+                      decision.control_id, decision.control_name,
+                      result.columns if result else None, result.rows if result else None,
+                      result.truncated if result else False)

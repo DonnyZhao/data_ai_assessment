@@ -6,9 +6,10 @@
 | `pipeline.py` | run dbt, enforce the naming standard, publish the marts-only database and the policy bundle | built |
 | `analysis.py` | turn SQL into facts: tables, columns, functions, sensitive columns touched; it never decides | built |
 | `rules.cedar`, `policy.py` | allow, refuse or ask, with a rule id and its control; `rules.cedar` holds every decision, Python only supplies facts | built |
-| `executor.py` | run checked SQL read only, with limits | planned |
+| `executor.py` | run checked SQL read only on the served file, no file access, time, memory and row limits | built |
 | `store.py` | tamper-evident audit chain in SQLite (approvals are added in phase 3) | audit built |
-| `service.py`, `cli.py` | the one entry point and the command line | planned |
+| `service.py` | the one entry point: decide, run if allowed, record, return; no record means no rows | built |
+| `cli.py` | the command line | planned |
 
 The checks the load enforces are listed in `docs/standards.md`: layers, column names and metadata.
 
