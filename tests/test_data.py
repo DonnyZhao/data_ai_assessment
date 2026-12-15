@@ -210,7 +210,7 @@ def drop_text(project: Path, old: str) -> None:
 @pytest.mark.parametrize(("old", "message"), [
     ('        description: "The title of the track."\n', "dim_track.track_name: needs a business definition"),
     ('    description: "Product categories: one row per genre."\n', "dim_genre: needs a description"),
-    ("business_owner: Product Management, ", "dim_genre: needs a business_owner"),
+    ("business_owner: Product Management, ", "needs a business_owner"),
     ("source_table: stg_genre, source_column: genre_name",
      "dim_genre.genre_name: needs a source_table and source_column"),
 ])

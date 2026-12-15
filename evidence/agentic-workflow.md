@@ -45,3 +45,6 @@ written inside the build window but is informed by that attempt; the sample data
   `customer_id` and `first_name` are good enough and not to over-engineer. The agent reverted to the source names and kept
   only the renames that remove a real problem. The owner's first message asked for clear names, and the agent read it
   more strictly than meant. Cost: about an hour of the three-hour window.
+- A metadata test removed the first `business_owner: Product Management`, which belongs to `dim_track`, while the test
+  expected the error for `dim_genre`. The rule was right and the test's guess was wrong; the test now expects the rule's
+  message without naming which of the two models was hit.
