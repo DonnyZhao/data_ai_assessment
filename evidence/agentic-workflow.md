@@ -16,3 +16,4 @@ written inside the build window but is informed by that attempt; the sample data
 - Dropped per-phase approvals as over-engineering.
 
 ## Corrections during the build
+- `make setup` failed on the first run: it used the system `python3` (too old for the pinned packages). The Makefile now prefers 3.12 and checks the version.
