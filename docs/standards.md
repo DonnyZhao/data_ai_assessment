@@ -1,0 +1,75 @@
+# Data modelling standard
+
+| | |
+|---|---|
+| Version | 1.0 |
+| Applies to | everything under `dbt/` |
+| Enforced by | `governed_sql.pipeline` (the load fails) and `tests/test_data.py` |
+| Based on | dbt's published project-structure guidance, with one addition: the **masking** rule |
+
+The standard exists so many engineers can add models without each one choosing their own names, layers or masking.
+A rule that is only written down gets broken, so every rule marked **enforced** fails the build.
+
+## 1. Layers
+
+| Layer | Schema | Folder | Name starts with | Built from | Served to queries |
+|---|---|---|---|---|---|
+| raw | `raw` | `seeds/` | `raw_` | source files | no |
+| staging | `staging` | `models/staging/` | `stg_` | raw only | no |
+| intermediate | `intermediate` | `models/intermediate/` | `int_` | staging or intermediate | no |
+| marts | `marts` | `models/marts/` | `dim_` or `fct_` | staging or intermediate | **yes, the only layer** |
+| policy | `policy` | `seeds/` | none (reference data) | exported files | no |
+
+```mermaid
+flowchart LR
+    R[raw_*] --> S[stg_*] --> I[int_*] --> M[dim_* / fct_*]
+    S --> M
+    M --> P[(serving database)]
+```
+
+## 2. Rules
+
+| # | Rule | Why | Check |
+|---|---|---|---|
+| S1 | a model's folder, schema and prefix agree | one glance tells you the layer | enforced |
+| S2 | staging reads raw only; one staging model per raw table; no joins, no masking | keeps staging a plain typed copy | enforced (reads), reviewed (shape) |
+| S3 | intermediate reads staging or intermediate only | joins and derived columns live in one place | enforced |
+| S4 | marts read staging or intermediate only, never raw | nothing skips the clean layers | enforced |
+| S5 | nothing reads a later layer (no staging from marts) | the graph flows one way | enforced |
+| S6 | **every marts column carries a `classification` tag; personal columns carry a `masking` tag** | the masking and the AI rules depend on the tags | enforced |
+| S7 | marts models are built with `masked_select`, so masking is applied in one macro, not copied | one place to audit | reviewed |
+| S8 | a primary key has `unique` and `not_null` tests | basic data trust | reviewed |
+| S9 | `dim_` is a descriptive entity (customer, track); `fct_` is an event or measure (invoice, line, sale) | the same meaning across teams | reviewed |
+| S10 | names are lower snake case, singular, no abbreviations the business does not use | readable by non-engineers | reviewed |
+| S11 | a new model adds its rows to the folder's `schema.yml` with a description | documentation travels with the model | reviewed |
+
+"Reviewed" means a human checks it in the pull request. The pull request checklist is in section 4.
+
+## 3. Moving to Snowflake (or another warehouse)
+
+The standard does not depend on DuckDB. Only these change:
+
+| Item | Here (DuckDB) | Warehouse such as Snowflake |
+|---|---|---|
+| adapter | `dbt-duckdb` | `dbt-snowflake` |
+| profile | `dbt/profiles.yml` with a file path | a profile per environment, credentials from the secret store |
+| schemas | schemas inside one file | one database per environment, the same five schemas |
+| masking | the `masked_select` macro | the same tags can drive native masking policies, which is the production target |
+| serving | a copied, masked-only database | a role that can read `marts` only, never `raw`, `staging` or `intermediate` |
+| seeds | sample CSV files | loaded by the ingestion tool; `raw_` tables are not seeds |
+
+Model SQL stays ANSI where possible. DuckDB-only functions (such as `strftime`) are the first thing to review in a
+port, and the `sales_month` column in `int_invoice_customer` is the one example today.
+
+## 4. Pull request checklist for a new model
+
+- [ ] it sits in the right folder and starts with the right prefix
+- [ ] it reads only the layer below it
+- [ ] a marts model uses `masked_select` and every column is tagged
+- [ ] its keys have `unique` and `not_null` tests
+- [ ] the folder's `schema.yml` has a description for it
+- [ ] `./verify.sh` passes
+
+## 5. Changing the standard
+Change this file in its own pull request and bump the version. If a rule becomes **enforced**, add the test in the
+same change. Record why in `evidence/decisions.md` when the change is a trade-off.
