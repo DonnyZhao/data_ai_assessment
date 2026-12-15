@@ -15,8 +15,9 @@
   {%- endfor -%}
   {%- if execute -%}
     {%- for column in adapter.get_columns_in_relation(source_relation) -%}
-      {%- if column.name not in sources -%}
-        {{ exceptions.raise_compiler_error("Untagged column: " ~ model.name ~ "." ~ column.name) }}
+      {#- Snowflake reports names in upper case; the tags are lower case -#}
+      {%- if column.name | lower not in sources -%}
+        {{ exceptions.raise_compiler_error("Untagged column: " ~ model.name ~ "." ~ (column.name | lower)) }}
       {%- endif -%}
     {%- endfor -%}
   {%- endif -%}
@@ -27,7 +28,7 @@ select
   {%- if classification in ['public', 'confidential'] %}
     {{ name }}
   {%- elif classification == 'personal' and meta.get('masking') == 'hash' %}
-    sha256(cast({{ name[:-7] }} as varchar)) as {{ name }}
+    {% if target.type == 'snowflake' %}sha2(cast({{ name[:-7] }} as varchar), 256){% else %}sha256(cast({{ name[:-7] }} as varchar)){% endif %} as {{ name }}
   {%- elif classification == 'personal' and meta.get('masking') == 'redact' %}
     case when {{ name[:-7] }} is null then null else '***' end as {{ name }}
   {%- else %}

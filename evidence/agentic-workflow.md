@@ -85,3 +85,6 @@ written inside the build window but is informed by that attempt; the sample data
 - The approvals panel in the page first listed only pending requests, so once an approver approved, the requester could
   not select the request to release it. The page test passed anyway because the selection stayed in session state. The
   test now checks the approved request is still listed; the list includes pending and approved, not expired ones.
+- On the first Snowflake `dbt run` six mart models failed: Snowflake reports column names in upper case, the tags are lower
+  case, and the masking macro called them untagged. The fix compares in lower case. A second trap: the shell set
+  `DBT_PROFILE`, so dbt looked for the owner's own profile instead of this project's; the profile is now named explicitly.

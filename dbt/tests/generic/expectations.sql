@@ -8,7 +8,7 @@ where {{ column_name }} < {{ min_value }} or {{ column_name }} > {{ max_value }}
 
 {% test expect_column_values_to_match_regex(model, column_name, regex) %}
 select {{ column_name }} from {{ model }}
-where {{ column_name }} is not null and not regexp_matches(cast({{ column_name }} as varchar), '{{ regex }}')
+where {{ column_name }} is not null and not {% if target.type == 'snowflake' %}regexp_like{% else %}regexp_matches{% endif %}(cast({{ column_name }} as varchar), '{{ regex }}')
 {% endtest %}
 
 {% test expect_table_row_count_to_equal(model, value) %}

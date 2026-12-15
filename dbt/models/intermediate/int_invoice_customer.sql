@@ -2,7 +2,7 @@
 select
     i.invoice_id,
     i.customer_id,
-    strftime(i.invoice_date, '%Y-%m') as sales_month,
+    {% if target.type == 'snowflake' %}to_char(i.invoice_date, 'YYYY-MM'){% else %}strftime(i.invoice_date, '%Y-%m'){% endif %} as sales_month,
     c.country as customer_country,  -- the invoice also has billing_country, so say which country this is
     i.total_amount
 from {{ ref('stg_invoice') }} as i
