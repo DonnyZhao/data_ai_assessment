@@ -62,6 +62,8 @@ database only. **Queries see changes after `python -m governed_sql.pipeline`**, 
 | 2.6 | provider settings from `.env.local`, SQL source interface, stub provider | `config.py`, `sources.py`, `.env.example` | a stub provider's hostile SQL is refused; a missing endpoint is refused | A13, A18, A19 | built, to review |
 | 2.7 | **optional:** live provider through one OpenAI-compatible endpoint | `sources.py` | the owner runs one question with their own endpoint; result in `verify.md` | | built; tried live with the owner's key, see `evidence/text-to-sql-trial.md` |
 | 2.8 | **optional:** HTTP endpoint for AI agents, localhost only | `api.py` | an agent call is checked, held or refused like a command-line call | | optional |
+| 2.9 | **added after review:** optional second model reviews the first model's SQL; it can only tighten (D16) | `sources.py`, `service.py`, `config.py` | a REJECT, an error or an unclear answer holds the query; it never loosens a refusal | A17, A18 | built, to review; Gemini key rejected by Google, tried with a stand-in |
+| 2.10 | **added after review:** optional Streamlit page to ask questions in a browser | `ui.py`, `requirements-ui.txt` | the page answers, holds and refuses, and shows the SQL, rule and control | A1, A3-A6 | built, to review |
 
 ## Phase 3: govern
 | Step | What | Files | Check | Criteria | State |
