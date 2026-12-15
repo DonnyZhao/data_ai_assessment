@@ -1,0 +1,25 @@
+name: governed_sql
+version: "1.0.0"
+profile: governed_sql
+model-paths: [models]
+seed-paths: [seeds]
+macro-paths: [macros]
+test-paths: [tests]
+flags:
+  send_anonymous_usage_stats: false
+seeds:
+  governed_sql:
+    +schema: raw
+    policy_controls:
+      +schema: policy
+    raw_customer:
+      +column_types: {postal_code: varchar, phone: varchar, fax: varchar}
+    raw_invoice:
+      +column_types: {billing_postal_code: varchar, total: "decimal(10,2)"}
+    raw_invoiceline:
+      +column_types: {unit_price: "decimal(10,2)"}
+models:
+  governed_sql:
+    masked:
+      +schema: masked
+      +materialized: view

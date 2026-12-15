@@ -1,0 +1,7 @@
+# No secrets: the only target is a local DuckDB file.
+governed_sql:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('GOVSQL_BUILD_DB', 'var/build.duckdb') }}"
