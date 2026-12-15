@@ -5,7 +5,7 @@ Only a thin layer over `Service.question`. It adds no rule and has no other way 
 import streamlit as st
 
 from governed_sql.config import ConfigError, load_settings
-from governed_sql.service import Service, ServiceError
+from governed_sql.service import ApprovalError, Service, ServiceError
 from governed_sql.sources import SourceError, saved_questions
 from governed_sql.store import AuditError, Store
 
@@ -20,6 +20,7 @@ except (ConfigError, ServiceError) as error:
     st.stop()
 
 with st.sidebar:
+    st.text_input("User", value="ana", key="user", help="Self-declared. A person cannot approve their own request.")
     st.selectbox("Role", ["analyst", "approver", "intern"], key="role", help="Self-declared. 'intern' shows a refusal.")
     st.caption("SQL source: saved answers (no key needed)" if settings.sql_source == "saved"
                else f"SQL source: {settings.llm_model} through {settings.llm_base_url}")
@@ -45,7 +46,7 @@ with st.form("ask_form"):  # a form submits on Enter or on the button, with the 
 if asked and question.strip():
     try:
         with st.spinner("Writing the SQL and checking it..."):
-            answer = service.question("browser", st.session_state["role"], question.strip())
+            answer = service.question(st.session_state["user"], st.session_state["role"], question.strip())
     except SourceError as error:
         st.info(str(error))
     except AuditError as error:
@@ -67,3 +68,28 @@ if asked and question.strip():
             if answer.truncated:
                 st.caption("More rows exist than the row limit allows.")
         st.caption(f"Question id {answer.question_id}. It is in the audit log.")
+
+st.divider()
+st.subheader("Held for a person")
+waiting = service.open_requests()
+if not waiting:
+    st.caption("Nothing is waiting for approval.")
+else:
+    labels = {r["id"]: f"{r['id']} [{r['status']}] by {r['requester']}: {r['submitted_sql'][:50]}" for r in waiting}
+    chosen = st.selectbox("Request", list(labels), format_func=lambda request_id: labels[request_id], key="approval")
+    st.code(next(r["submitted_sql"] for r in waiting if r["id"] == chosen), language="sql")
+approve_col, reject_col, release_col = st.columns(3)
+steps = {"approve": approve_col, "reject": reject_col, "release": release_col}
+for name, column in steps.items():
+    if column.button(name.capitalize(), key=name) and st.session_state.get("approval"):
+        who, role, target = st.session_state["user"], st.session_state["role"], st.session_state["approval"]
+        try:
+            if name == "release":
+                released = service.release(target, who, role)
+                st.success(released.reason)
+                st.dataframe([dict(zip(released.columns or (), row, strict=True)) for row in released.rows or []])
+            else:
+                getattr(service, name)(target, who, role)
+                st.success(f"Request {target} {'approved' if name == 'approve' else 'rejected'} by {who}.")
+        except ApprovalError as error:
+            st.error(str(error))

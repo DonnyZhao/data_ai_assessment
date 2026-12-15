@@ -169,6 +169,17 @@ class Store:
             con.close()
         return [dict(zip(APPROVAL_COLUMNS, row, strict=True)) for row in rows]
 
+    def open_requests(self) -> list[dict[str, Any]]:
+        """Requests still waiting for a decision or for their release (pending or approved, not expired)."""
+        con = self._connect()
+        try:
+            rows = con.execute("select " + ", ".join(APPROVAL_COLUMNS)  # noqa: S608
+                               + " from approvals where status in ('pending', 'approved') and expires_at > ? "
+                               "order by created_at", (self._clock(),)).fetchall()
+        finally:
+            con.close()
+        return [dict(zip(APPROVAL_COLUMNS, row, strict=True)) for row in rows]
+
     def transition(self, approval_id: str, from_status: str, to_status: str, by: str | None) -> bool:
         """Move a request from one state to the next in one step. False when it was not in `from_status`."""
         try:

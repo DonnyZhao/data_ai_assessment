@@ -152,6 +152,9 @@ class Service:
     def pending(self) -> list[dict[str, Any]]:
         return self.store.pending()
 
+    def open_requests(self) -> list[dict[str, Any]]:
+        return self.store.open_requests()
+
     def approve(self, approval_id: str, user: str, role: str) -> None:
         request = self._open_request(approval_id, user, role, "approve", "pending")
         self._decide(request, user, role, "approved", "approval_approved")

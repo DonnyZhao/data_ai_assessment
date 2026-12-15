@@ -82,3 +82,6 @@ written inside the build window but is informed by that attempt; the sample data
 - Building phase 3, a hand-edit script failed on a wrong argument count and left the files untouched; a second one failed
   on a stale assumption. Both were caught because the tests had been written first and failed for the right reason. A
   lifecycle test also expected the audit trail without the refused second release it deliberately provokes.
+- The approvals panel in the page first listed only pending requests, so once an approver approved, the requester could
+  not select the request to release it. The page test passed anyway because the selection stayed in session state. The
+  test now checks the approved request is still listed; the list includes pending and approved, not expired ones.

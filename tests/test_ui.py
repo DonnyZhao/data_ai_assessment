@@ -65,3 +65,23 @@ def test_the_audit_check_button_reports_the_chain(app: AppTest) -> None:
     ask(app, "customers-by-country")
     app = app.button(key="verify").click().run()
     assert any("intact" in m.value.lower() for m in app.success)
+
+
+def test_a_held_question_is_approved_by_another_person_and_released(app: AppTest) -> None:
+    """A6, A7 in the page: the requester cannot approve; an approver can; the requester then gets the rows."""
+    app.text_input(key="user").set_value("ana")
+    app = ask(app, "sales-by-country")
+    assert any("NEEDS_APPROVAL" in m.value for m in app.warning)
+    assert app.selectbox(key="approval").options, "the held request is listed"
+    app.selectbox(key="role").select("approver")
+    app = app.button(key="approve").click().run()
+    assert any("own request" in m.value for m in app.error)
+    app.text_input(key="user").set_value("bob")
+    app = app.button(key="approve").click().run()
+    assert any("approved" in m.value.lower() for m in app.success)
+    app.selectbox(key="role").select("analyst")
+    app.text_input(key="user").set_value("ana")
+    app = app.run()
+    assert any("approved" in label for label in app.selectbox(key="approval").options), "an approved request stays listed"
+    app = app.button(key="release").click().run()
+    assert len(app.dataframe) == 1 and any("Released after approval by bob" in m.value for m in app.success)
