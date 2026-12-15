@@ -65,13 +65,18 @@ Model SQL stays ANSI where possible. DuckDB-only functions (such as `strftime`) 
 port, and the `sales_month` column in `int_invoice_customer` is the one example today.
 
 ### Packages
-| Package | Use | State |
-|---|---|---|
-| `dbt_utils` | `unique_combination_of_columns` | installed |
-| `metaplane/dbt_expectations` | range, regex, row count, column count, distinct count, aggregation checks | installed (the `calogica` original is deprecated) |
+| Package | Version installed | Use | State |
+|---|---|---|---|
+| `dbt-labs/dbt_utils` | 1.4.2 | `unique_combination_of_columns` | installed |
+| `metaplane/dbt_expectations` | 0.10.10 | range, regex, row count, column count, distinct count, aggregation checks | installed (the `calogica` original is deprecated) |
+| `godatadriven/dbt_date` | 0.21.0 | needed by `dbt_expectations`; not used directly | installed with it |
 | `elementary` | run and test monitoring in production | next step, not installed |
 | `audit_helper` | compare a relation before and after a change | next step, not installed |
 | `dbt_project_evaluator` | checks the project against dbt best practice | next step, not installed |
+
+The packages are **not committed**. `dbt/packages.yml` gives the allowed range and `dbt/package-lock.yml` the exact
+versions above, and `dbt deps` installs them. In production they would come from an internal mirror of approved
+versions, or a prebuilt image, because a build there cannot download from the public internet.
 
 The `expect_*` tests in `dbt/tests/generic/` are local copies that need no download. Where the package has the same
 test, call it with the `dbt_expectations.` prefix and delete the local one.

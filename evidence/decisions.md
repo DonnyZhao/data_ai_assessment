@@ -76,3 +76,13 @@
 - **Consequence:** setup has one more command, which needs the network once, like `pip install`. The load itself needs
   none. The package list follows the owner's `dbt-demo` project.
 - **Raised by:** the owner. The first version had keys and one row-count check only.
+
+## D11. dbt packages are listed and pinned, not committed
+- **Context:** `dbt_packages/` is 8.4 MB in 473 files. The brief asks for local running and clear setup, not for an
+  install with no network, and `pip install` already needs the network once.
+- **Decision:** commit `packages.yml` and `package-lock.yml`, and list each package with its version in
+  `docs/standards.md` and the README. `dbt deps` installs them.
+- **Alternatives:** commit the packages (works offline, but adds third-party code, a licence notice and noisy updates).
+- **Consequence:** setup has one command that needs the network. In production the packages would come from an internal
+  mirror or a prebuilt image. If a reviewer must run with no network at all, the decision is reversed.
+- **Raised by:** the owner, who settled it: listing the packages with their versions is enough.

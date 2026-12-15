@@ -33,6 +33,9 @@ Install the dbt packages once (this needs the network, as `pip install` does; th
 cd dbt && dbt deps && cd ..
 ```
 
+It installs `dbt_utils` 1.4.2, `dbt_expectations` 0.10.10 and `dbt_date` 0.21.0 (see `dbt/package-lock.yml`). With no
+network, copy `dbt/dbt_packages/` from a machine that has it.
+
 Load the data and publish the marts-only database:
 
 ```bash
