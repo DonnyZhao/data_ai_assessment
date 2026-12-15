@@ -21,10 +21,10 @@ One piece per turn. Each is committed on its own, so it can be reviewed or redon
 | Piece | What | State |
 |---|---|---|
 | 0 | requirements, spec, plan, design | committed, open to change |
-| 1 | load: seeds, masking, masked-only database | committed |
-| 1x | **one-off:** export the AI policy reference from EC2 | exported, **awaiting review** |
-| 2.1 | SQL analysis | committed |
-| 2.2 | rules in Cedar, linked to the policy reference | next |
+| 1 | load: seeds, masking, masked-only database | committed, **awaiting review** |
+| 1x | **one-off, part of load:** export the AI policy reference from EC2 | exported, not committed, **awaiting review** |
+| 2.1 | SQL analysis | committed early, parked until load is accepted |
+| 2.2 | rules in Cedar, linked to the policy reference | waits for load |
 | 2.3 | audit log | to do |
 | 2.4 | read-only run and single entry point | to do |
 | 2.5 | command line, saved questions, `make demo` | to do |
