@@ -139,9 +139,9 @@ def test_parse_review_reads_fenced_and_plain_json() -> None:
 
 def test_settings_for_the_reviewer(tmp_path) -> None:  # type: ignore[no-untyped-def]
     assert not load_settings({}, tmp_path / "none").review_enabled
-    env = {"GOVSQL_REVIEW_BASE_URL": "https://example.test/v1", "GOVSQL_REVIEW_MODEL": "m", "GOVSQL_REVIEW_API_KEY": "k"}
+    env = {"GOVSQL_REVIEW_BASE_URL": "https://example.test/v1", "GOVSQL_REVIEW_MODEL": "m", "GOVSQL_REVIEW_API_KEY": "rk-distinct-secret-7"}
     s = load_settings(env, tmp_path / "none")
-    assert s.review_enabled and "k" not in repr(s)
+    assert s.review_enabled and "rk-distinct-secret-7" not in repr(s)
     with pytest.raises(ConfigError, match="GOVSQL_REVIEW_MODEL"):
         load_settings({"GOVSQL_REVIEW_BASE_URL": "https://example.test/v1"}, tmp_path / "none")
     with pytest.raises(ConfigError, match="GOVSQL_REVIEW_BASE_URL"):

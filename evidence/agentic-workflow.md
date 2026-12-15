@@ -60,3 +60,5 @@ written inside the build window but is informed by that attempt; the sample data
   as an installed third-party package, and in CI it is first-party, so the two disagreed. `./verify.sh` had passed locally
   for every commit. The fix pins `governed_sql` as first-party in `pyproject.toml`. Found only because CI ran on a clean
   machine, which is why the push mattered.
+- The second CI run failed a test of mine: it checked that the one letter `k` (the test key) was not in a settings
+  printout, which passes or fails by chance depending on the folder path. The test now uses a distinctive key value.
