@@ -1,6 +1,7 @@
 """Load stage: A2 (masking), A9 (untagged column fails), and no raw data in what is served (A4)."""
 import csv
 import json
+import shutil
 from pathlib import Path
 
 import duckdb
@@ -139,4 +140,28 @@ def test_a_layer_that_loses_rows_fails_reconciliation(project: Path, tmp_path: P
     model = project / "models" / "intermediate" / "int_invoice_customer.sql"
     model.write_text(model.read_text(encoding="utf-8") + "where i.invoice_id > 1\n", encoding="utf-8")
     with pytest.raises(BuildError, match="expect_table_row_count_to_equal_other_table_int_invoice_customer"):
+        build(Settings(state_dir=tmp_path / "state"), project)
+
+
+def test_missing_dbt_packages_fail_closed_with_the_fix(project: Path, tmp_path: Path) -> None:
+    """The packages are installed once at setup; without them the load stops and says how to install them."""
+    (project / "packages.yml").write_text("packages: []\n", encoding="utf-8")
+    shutil.rmtree(project / "dbt_packages", ignore_errors=True)
+    (project / "packages.yml").write_text(
+        "packages:\n  - package: dbt-labs/dbt_utils\n    version: [\">=1.0.0\", \"<2.0.0\"]\n", encoding="utf-8")
+    with pytest.raises(BuildError, match="dbt deps"):
+        build(Settings(state_dir=tmp_path / "state"), project)
+
+
+def test_a_duplicated_invoice_line_fails_a_package_test(project: Path, tmp_path: Path) -> None:
+    """dbt_utils: an invoice may not list the same track twice."""
+    path = project / "seeds" / "raw_invoice_line.csv"
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    header = rows[0]
+    rows[2][header.index("invoice_id")] = rows[1][header.index("invoice_id")]
+    rows[2][header.index("track_id")] = rows[1][header.index("track_id")]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows(rows)
+    with pytest.raises(BuildError, match="unique_combination_of_columns"):
         build(Settings(state_dir=tmp_path / "state"), project)

@@ -3,7 +3,7 @@ version: 2
 models:
   - name: dim_customer
     description: One row per customer.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 59}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_customer')}}}]
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 59}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_customer')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 13}}}]
     columns:
       - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
       - {name: first_name, config: {meta: {classification: personal, masking: redact}}, data_tests: [not_null, {accepted_values: {arguments: {values: ['***']}}}]}
@@ -20,10 +20,10 @@ models:
       - {name: support_rep_id, config: {meta: {classification: public}}}
   - name: fct_invoice
     description: One row per sale.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 412}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}}]
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 412}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 9}}}]
     columns:
       - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
-      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null, {relationships: {arguments: {to: ref('dim_customer'), field: customer_id}}}]}
+      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null, {dbt_expectations.expect_column_distinct_count_to_equal_other_table: {arguments: {compare_model: ref('dim_customer'), compare_column_name: customer_id}}}, {relationships: {arguments: {to: ref('dim_customer'), field: customer_id}}}]}
       - {name: invoice_date, config: {meta: {classification: public}}, data_tests: [not_null]}
       - {name: billing_address, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
       - {name: billing_city, config: {meta: {classification: public}}}
@@ -33,7 +33,7 @@ models:
       - {name: total, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice'), compare_column: total}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 1000}}}]}
   - name: fct_invoice_line
     description: One row per item sold.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 2240}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line')}}}]
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 2240}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 5}}}, {dbt_utils.unique_combination_of_columns: {arguments: {combination_of_columns: [invoice_id, track_id]}}}]
     columns:
       - {name: invoice_line_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
       - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null]}
@@ -42,7 +42,7 @@ models:
       - {name: quantity, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line'), compare_column: quantity}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 1, max_value: 1000}}}]}
   - name: dim_track
     description: Product catalogue.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 3503}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_track')}}}]
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 3503}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_track')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 6}}}]
     columns:
       - {name: track_id, config: {meta: {classification: public}}, data_tests: [unique, not_null]}
       - {name: name, config: {meta: {classification: public}}, data_tests: [not_null]}
@@ -52,13 +52,13 @@ models:
       - {name: unit_price, config: {meta: {classification: public}}, data_tests: [not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 100}}}]}
   - name: dim_genre
     description: Product categories.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 25}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_genre')}}}]
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 25}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_genre')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 2}}}]
     columns:
       - {name: genre_id, config: {meta: {classification: public}}, data_tests: [unique, not_null]}
       - {name: name, config: {meta: {classification: public}}, data_tests: [not_null]}
   - name: fct_sales
     description: Sales with month and country, for reporting.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 412}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}}]
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 412}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 5}}}]
     columns:
       - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
       - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null]}

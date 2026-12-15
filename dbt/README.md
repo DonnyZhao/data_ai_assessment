@@ -15,7 +15,8 @@ Layers and names follow [docs/standards.md](../docs/standards.md); breaking them
 
 `python -m governed_sql.pipeline` runs all of it: `dbt build` first, then it publishes the result.
 
-To run one step, work in this folder with the virtualenv active: `dbt seed`, `dbt run`, `dbt test`.
+To run one step, work in this folder with the virtualenv active: `dbt deps` (once), `dbt seed`, `dbt run`, `dbt test`.
+Data quality checks are dbt tests, listed in `docs/spec.md` section 4.1.
 
 ## The data
 A sample of music-store sales from the public Chinook database (MIT, see `NOTICE.md`). The customers are fictitious.
@@ -45,7 +46,8 @@ is that, masked. Each raw table has a `raw_` seed and a `stg_` staging view.
 | `models/marts/schema.yml` | **column tags: the policy source** |
 | `models/marts/*.sql` | `dim_*` and `fct_*`: masked, the only layer served |
 | `macros/masked_select.sql` | masks from the tags; fails on an untagged column |
-| `tests/row_counts.sql` | the loaded sample has the expected size |
+| `tests/generic/expectations.sql` | our own `expect_*` data-quality tests; need no download |
+| `packages.yml`, `package-lock.yml` | pinned packages (`dbt_utils`, `dbt_expectations`), installed by `dbt deps` |
 
 ## Tags
 `classification` is `public`, `confidential`, or `personal` with `masking: redact` or `hash`. `entity_key: true` marks
