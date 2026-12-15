@@ -18,8 +18,7 @@ WRITES = (exp.DML, exp.DDL, exp.Drop, exp.Alter, exp.Command, exp.Into, exp.Copy
 # Constructs that can read a column without naming it, so they cannot be checked.
 OPAQUE = (exp.PositionalColumn, exp.Pivot, exp.TableColumn, exp.Columns, exp.Lambda, exp.Dot, exp.Placeholder,
           exp.Parameter)
-SAFE_AGGREGATES = (exp.Sum, exp.Avg, exp.Count)
-ARITHMETIC = (exp.Add, exp.Sub, exp.Mul, exp.Div, exp.Paren, exp.Cast, exp.Neg)
+SENSITIVE = ("confidential", "personal")  # classifications that rule R6 holds on
 
 Views = Mapping[str, Mapping[str, Mapping[str, Any]]]  # "marts.model" -> column -> tags
 
@@ -35,7 +34,7 @@ class Analysis:
     tables: frozenset[str]  # schema.table, lower case; CTE names are not included
     functions: frozenset[str]
     columns: frozenset[str]  # schema.table.column; empty when `problem` is set
-    row_level: bool  # confidential data at row level (spec 5.1)
+    sensitive: frozenset[str]  # the columns touched that are confidential or personal (R6)
     problem: str | None  # why the SQL could not be checked
     sql: str | None
 
@@ -59,7 +58,7 @@ def _analyze(sql: str, views: Views) -> Analysis:
     functions = {name for t in trees for name in _functions(t)}
 
     columns: frozenset[str] = frozenset()
-    row_level = False
+    sensitive: frozenset[str] = frozenset()
     checked: str | None = None
     problem: str | None = None
     if len(trees) != 1 or not read_only:
@@ -73,13 +72,16 @@ def _analyze(sql: str, views: Views) -> Analysis:
             tree = _qualify(trees[0], views)
             references = list(_references(tree, views))
             columns = frozenset(name for _, name in references)
-            row_level = _row_level(references, views)
+            sensitive = frozenset(
+                name for _, name in references
+                if views[name.rsplit(".", 1)[0]][name.rsplit(".", 1)[1]].get("classification") in SENSITIVE
+            )
             functions |= set(_functions(tree))
             checked = tree.sql(DIALECT, comments=False)
         except Exception as error:
             columns, problem = frozenset(), f"columns could not be checked: {error}"
 
-    return Analysis(len(trees), read_only, tables, frozenset(functions), columns, row_level, problem, checked)
+    return Analysis(len(trees), read_only, tables, frozenset(functions), columns, sensitive, problem, checked)
 
 
 def _tables(tree: exp.Expr) -> Iterator[str]:
@@ -154,56 +156,3 @@ def _require_output_alias(column: exp.Column) -> None:
     query = clause.parent if clause else None
     if column.table or not isinstance(query, exp.Query) or column.name not in query.named_selects:
         raise ValueError(f"unresolved column {column.sql(DIALECT)}")
-
-
-def _row_level(references: list[tuple[exp.Column, str]], views: Views) -> bool:
-    tags = {}
-    for column, name in references:
-        view, short = name.rsplit(".", 1)
-        tags[id(column)] = views[view][short]
-
-    confidential = [c for c, _ in references if tags[id(c)].get("classification") == "confidential"]
-    if not confidential:
-        return False
-    if any(not _inside_safe_aggregate(c) for c in confidential):
-        return True
-    identifying = (
-        c for c, _ in references
-        if tags[id(c)].get("entity_key") or tags[id(c)].get("classification") == "personal"
-    )
-    return any(not (_is_counted(c) or _is_join_key(c, tags)) for c in identifying)
-
-
-def _inside_safe_aggregate(column: exp.Column) -> bool:
-    node = column.parent
-    while node is not None and not isinstance(node, SAFE_AGGREGATES):
-        if not isinstance(node, ARITHMETIC):
-            return False
-        node = node.parent
-    while node is not None and not isinstance(node, exp.Query):
-        if isinstance(node, exp.Window):  # a window returns one value per row
-            return False
-        node = node.parent
-    return column.find_ancestor(*SAFE_AGGREGATES) is not None
-
-
-def _is_counted(column: exp.Column) -> bool:
-    parent = column.parent
-    if isinstance(parent, exp.Distinct):
-        parent = parent.parent
-    return isinstance(parent, exp.Count)
-
-
-def _is_join_key(column: exp.Column, tags: Mapping[int, Mapping[str, Any]]) -> bool:
-    """One side of `a.key = b.key` in a join condition."""
-    equals = column.parent
-    if not isinstance(equals, exp.EQ):
-        return False
-    other = equals.expression if equals.this is column else equals.this
-    if not (isinstance(other, exp.Column) and other.name == column.name
-            and tags.get(id(other), {}).get("entity_key") and tags[id(column)].get("entity_key")):
-        return False
-    node: exp.Expr = equals
-    while isinstance(node.parent, exp.And | exp.Paren):
-        node = node.parent
-    return isinstance(node.parent, exp.Join)

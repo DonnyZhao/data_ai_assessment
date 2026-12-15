@@ -1,4 +1,4 @@
-"""The facts behind A3 (read only), A4 (base tables), A5 (file functions) and R6 (row level)."""
+"""The facts behind A3 (read only), A4 (base tables), A5 (file functions) and R6 (sensitive columns)."""
 import json
 
 import pytest
@@ -70,34 +70,40 @@ def test_unparsable_sql_is_refused(facts, sql: str) -> None:  # type: ignore[no-
         facts(sql)
 
 
-@pytest.mark.parametrize("sql", [
-    "select invoice_id, total from fct_invoice", "select * from fct_invoice", "select max(total) from fct_invoice",
-    "select list(total) from fct_invoice", "select count(*) from fct_invoice where total > 20",
-    "select billing_country from fct_invoice order by total",
-    "select sum(total) from fct_invoice where customer_id = 5",
-    "select customer_id, sum(total) from fct_invoice group by customer_id",
-    "select sum(total) over (order by invoice_date) from fct_invoice",
-    "select sum(case when total > 20 then 1 else 0 end) from fct_invoice",
-    "select sum(total) filter (where invoice_id = 1) from fct_invoice",
-    "select sum(i.total) from fct_invoice i join dim_customer c on i.customer_id = c.customer_id where c.email = 'x'",
-    "select sum(i.total) from fct_invoice i join dim_customer c on i.customer_id = c.customer_id and c.customer_id = 5",
-    "select sum(t) from (select total as t from fct_invoice) s",
-    "select sum(total * (customer_id = 5)::int) from fct_invoice", "select quantity from fct_invoice_line",
+@pytest.mark.parametrize(("sql", "sensitive"), [
+    ("select sum(total) from fct_invoice", {"marts.fct_invoice.total"}),
+    ("select invoice_id, total from fct_invoice", {"marts.fct_invoice.total"}),
+    ("select max(total) from fct_invoice where customer_id = 5", {"marts.fct_invoice.total"}),
+    ("select billing_country from fct_invoice order by total", {"marts.fct_invoice.total"}),
+    ("select count(total) from fct_invoice", {"marts.fct_invoice.total"}),
+    ("select sum(t) from (select total as t from fct_invoice) s", {"marts.fct_invoice.total"}),
+    ("select email from dim_customer", {"marts.dim_customer.email"}),
+    ("select country from dim_customer where first_name = 'x'", {"marts.dim_customer.first_name"}),
+    ("select sum(i.total) from fct_invoice i join dim_customer c on i.customer_id = c.customer_id",
+     {"marts.fct_invoice.total"}),
+    ("select * from dim_genre", set()),
+    ("select quantity from fct_invoice_line", {"marts.fct_invoice_line.quantity"}),
+    ("with x as (select total from fct_invoice) select count(*) from x", {"marts.fct_invoice.total"}),
 ])
-def test_row_level_confidential_use(facts, sql: str) -> None:  # type: ignore[no-untyped-def]
+def test_touching_a_sensitive_column_is_reported(facts, sql: str, sensitive: set[str]) -> None:  # type: ignore[no-untyped-def]
+    """R6: any use of a confidential or personal column, in any clause, is a fact the rules can hold on."""
     result = facts(sql)
-    assert result.problem is None and result.row_level
+    assert result.problem is None and set(result.sensitive) == sensitive
+
+
+def test_select_star_touches_every_sensitive_column(facts) -> None:  # type: ignore[no-untyped-def]
+    result = facts("select * from fct_invoice")
+    assert {"marts.fct_invoice.total", "marts.fct_invoice.billing_address"} <= set(result.sensitive)
 
 
 @pytest.mark.parametrize("sql", [
-    "select billing_country, sum(total) as s from fct_invoice group by billing_country order by s desc",
-    "select avg(total), count(total) from fct_invoice", "select sum(unit_price * quantity) from fct_invoice_line",
-    "select c.country, sum(i.total) from fct_invoice i join dim_customer c on i.customer_id = c.customer_id "
-    "group by c.country",
-    "select count(distinct customer_id), sum(total) from fct_invoice",
-    "select sales_month, sum(total) from fct_sales group by sales_month",
-    "select customer_id, email from dim_customer", "select count(*) from fct_invoice where customer_id = 5",
+    "select billing_country, count(*) from fct_invoice group by billing_country",
+    "select count(*) from fct_invoice where customer_id = 5",
+    "select count(distinct customer_id) from fct_invoice",
+    "select sales_month, country from fct_sales",
+    "select t.name, g.name from dim_track t join dim_genre g on t.genre_id = g.genre_id",
+    "select city, country from dim_customer order by country",
 ])
-def test_not_row_level(facts, sql: str) -> None:  # type: ignore[no-untyped-def]
+def test_public_columns_only_touch_nothing_sensitive(facts, sql: str) -> None:  # type: ignore[no-untyped-def]
     result = facts(sql)
-    assert result.problem is None and not result.row_level
+    assert result.problem is None and not result.sensitive
