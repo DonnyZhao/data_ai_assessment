@@ -38,11 +38,14 @@ with st.sidebar:
     for entry in saved_questions():
         st.caption(f"{entry['id']}: {entry['question']}")
 
-question = st.text_input("Your question, in words", key="question",
-                         placeholder="How many customers do we have in each country?")
-if st.button("Ask", key="ask", type="primary") and question.strip():
+with st.form("ask_form"):  # a form submits on Enter or on the button, with the text typed so far
+    question = st.text_input("Your question, in words", key="question",
+                             placeholder="How many customers do we have in each country?")
+    asked = st.form_submit_button("Ask", type="primary", key="ask")
+if asked and question.strip():
     try:
-        answer = service.question("browser", st.session_state["role"], question.strip())
+        with st.spinner("Writing the SQL and checking it..."):
+            answer = service.question("browser", st.session_state["role"], question.strip())
     except SourceError as error:
         st.info(str(error))
     except AuditError as error:

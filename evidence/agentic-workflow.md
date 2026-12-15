@@ -62,3 +62,7 @@ written inside the build window but is informed by that attempt; the sample data
   machine, which is why the push mattered.
 - The second CI run failed a test of mine: it checked that the one letter `k` (the test key) was not in a settings
   printout, which passes or fails by chance depending on the folder path. The test now uses a distinctive key value.
+- The owner clicked Ask in the Streamlit page and nothing happened. A click straight after typing commits the text box
+  first, and the button press can be lost; there was also no sign that a slow model call was running. The page now uses a
+  form (Enter or the button submits) and shows a spinner. The automated page tests had not caught it because they set the
+  text without a real browser; it was confirmed fixed by typing and clicking in a browser.
