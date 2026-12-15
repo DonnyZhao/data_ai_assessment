@@ -1,10 +1,8 @@
-"""The browser page is a thin layer over Service.question, so it cannot bypass the rules. Skipped without streamlit."""
+"""The browser page is a thin layer over Service.question, so it cannot bypass the rules."""
 import pytest
+from streamlit.testing.v1 import AppTest
 
-pytest.importorskip("streamlit")
-from streamlit.testing.v1 import AppTest  # noqa: E402
-
-from governed_sql.config import ROOT, Settings  # noqa: E402
+from governed_sql.config import ROOT, Settings
 
 UI = str(ROOT / "src" / "governed_sql" / "ui.py")
 
@@ -85,3 +83,10 @@ def test_a_held_question_is_approved_by_another_person_and_released(app: AppTest
     assert any("approved" in label for label in app.selectbox(key="approval").options), "an approved request stays listed"
     app = app.button(key="release").click().run()
     assert len(app.dataframe) == 1 and any("Released after approval by bob" in m.value for m in app.success)
+
+
+def test_an_example_can_be_picked_instead_of_typed(app: AppTest) -> None:
+    app.selectbox(key="example").select("What are total sales by country?").run()
+    assert app.text_input(key="question").value == "What are total sales by country?"
+    app = app.button(key="ask").click().run()
+    assert any("NEEDS_APPROVAL" in m.value for m in app.warning)

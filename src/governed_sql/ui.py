@@ -9,6 +9,13 @@ from governed_sql.service import ApprovalError, Service, ServiceError
 from governed_sql.sources import SourceError, saved_questions
 from governed_sql.store import AuditError, Store
 
+
+def _use_example() -> None:
+    picked = st.session_state.get("example")
+    if picked:
+        st.session_state["question"] = picked
+
+
 st.set_page_config(page_title="Governed SQL", layout="wide")
 st.title("Ask a question")
 
@@ -35,9 +42,9 @@ with st.sidebar:
                 st.success(f"Audit chain intact ({result.records} records).")
             else:
                 st.error(f"Audit chain broken at record {result.first_bad_id}: {result.problem}.")
-    st.markdown("**Saved questions**")
-    for entry in saved_questions():
-        st.caption(f"{entry['id']}: {entry['question']}")
+    examples = {entry["question"]: entry["question"] for entry in saved_questions()}
+    st.selectbox("Example questions", [""] + list(examples), key="example", on_change=_use_example,
+                 help="Fills the question box. With the saved source these are the questions it can answer.")
 
 with st.form("ask_form"):  # a form submits on Enter or on the button, with the text typed so far
     question = st.text_input("Your question, in words", key="question",

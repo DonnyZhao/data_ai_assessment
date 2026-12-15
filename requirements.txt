@@ -5,6 +5,8 @@ duckdb==2.0.1
 sqlglot==30.40.0
 cedarpy==4.12.2
 PyYAML==6.0.5
+# the web page, which is the interface to the product
+streamlit==1.68.0
 # this project, so `python -m governed_sql...` works
 -e .
 # checks

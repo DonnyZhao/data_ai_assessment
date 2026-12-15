@@ -1,7 +1,8 @@
 """Command line: demo | list | ask <id> | question "<words>" | sql "<SQL>" | verify-audit
 and the approval steps: pending | approve <id> | reject <id> | release <id>  (run with `python -m governed_sql.cli`).
 
-Every command goes through `Service.ask`, so the command line has no way round the rules.
+The web page (ui.py) is the interface; this is the same service for tests and scripts. Every command goes through the
+service, so it has no way round the rules.
 Exit codes: 0 answered, 1 refused or held, 2 could not run.
 """
 import argparse

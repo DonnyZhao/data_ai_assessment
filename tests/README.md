@@ -17,7 +17,7 @@ Run with `./verify.sh`, or `pytest` for the tests alone.
 | `test_data.py::test_a_rule_naming_an_unknown_control_fails_the_build` | a missing control stops the load | A16 |
 | `test_config.py` | defaults, `.env.local` precedence, bad values, the key never printed, file permissions | A13, part of A19 |
 | `test_policy.py` | every rule has a refused or held example; order of rules; 35 allowed functions; broken rules fail closed; names its control; query text never reaches Cedar | A1, A3-A6, A11, A14 |
-| `test_ui.py` | the browser page answers, holds, refuses, shows the SQL, rule and control, and runs approve and release between two users; skipped when streamlit is not installed | A1, A3-A6 |
+| `test_ui.py` | the browser page answers, holds, refuses, shows the SQL, rule and control, and runs approve and release between two users; | A1, A3-A6 |
 | `test_sources.py` (decline) | a model that says CANNOT_ANSWER is a recorded refusal, not a made-up ALLOW | D16 |
 | `test_policy.py` (R9) | 13 requests to change data are refused by their words; 6 ordinary questions are not; no model is called | A20 |
 | `test_approvals.py` | pending, approved, used, rejected, expired; no self-approval; only an approver; only the requester releases; once only; changed SQL and changed rules refused; every step recorded | A6, A7 |

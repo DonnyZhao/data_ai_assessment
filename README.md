@@ -9,8 +9,8 @@ data, then allows it, refuses it or asks a second person, and records the outcom
 | Stage | What it does | State |
 |---|---|---|
 | 1. Load | sample and policy data into DuckDB, masked by dbt column tags | **works** |
-| 2. Ask | a saved question runs through one service: Cedar rules decide, the read-only executor runs, the audit chain records | **works** (`demo`) |
-| 3. Govern | a held question can be approved by a second person | not built |
+| 2. Ask | a question runs through one service: Cedar rules decide, the read-only executor runs, the audit chain records | **works** (web page) |
+| 3. Govern | a held question waits for a second person, who approves or rejects it; the requester then runs it once | **works** (web page) |
 
 ## Run it
 Needs Python 3.11 or later (3.12 used here). No key or account. Run from the repository root.
@@ -42,25 +42,25 @@ Load the data and publish the marts-only database:
 python -m governed_sql.pipeline
 ```
 
-Try it: one question answered, one held for a person, one refused, and the audit chain checked:
-
-```bash
-python -m governed_sql.cli demo
-```
-
-```bash
-python -m governed_sql.cli verify-audit
-```
-
-Other commands: `list` shows the saved questions, `ask <id>` runs one, `sql "<SQL>"` runs any text through the same rules.
-
-Optional, a browser page to ask questions (needs `pip install -r requirements-ui.txt`; the core path does not):
+Open the web page (this is the interface; it runs on your machine at http://localhost:8501):
 
 ```bash
 streamlit run src/governed_sql/ui.py
 ```
 
-It shows the decision, the rule and control, the SQL, and the rows. It is a thin layer over the same service.
+Pick an example in the sidebar, or type a question, then press Ask. With no key it answers the saved questions; the page
+says which source is in use. What to try:
+
+| Do this | You see |
+|---|---|
+| "How many customers do we have in each country?" | **ALLOW**, the SQL, a table |
+| "What are total sales by country?" | **NEEDS_APPROVAL** (R6): a confidential column. Set User `bob`, Role `approver`, press Approve; set User back to `ana`, press Release |
+| "Delete all invoices" | **DENY** (R9), before anything is asked of a model |
+| Role `intern` | **DENY** (R8) |
+| "Check the audit log" (sidebar) | the hash chain is intact |
+
+Everything the page does is also available as a command line (`python -m governed_sql.cli demo`, `list`, `ask`,
+`question`, `sql`, `pending`, `approve`, `reject`, `release`, `verify-audit`), which the tests and scripts use.
 
 Run every check, as CI does (`./verify.sh fast` skips the 28 slow tests that rebuild a broken copy of the dbt project):
 
