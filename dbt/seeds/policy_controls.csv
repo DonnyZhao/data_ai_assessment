@@ -1,0 +1,9 @@
+rule_id,outcome,reason,framework,control_topic,mapping_status
+R1,DENY,Only one read-only query is allowed,APRA CPS 234,Information security controls,unverified
+R2,DENY,Only the masked models may be read,Privacy Act APP 11,Security of personal information,unverified
+R3,DENY,Every column read must be classified,APRA CPG 235,Data classification,unverified
+R4,DENY,This function is not on the allowed list,APRA CPS 234,Information security controls,unverified
+R5,DENY,The query could not be checked,APRA CPS 230,Operational risk management,unverified
+R6,NEEDS_APPROVAL,Row-level confidential data needs a second person,ASIC REP 798,Human oversight of AI,unverified
+R7,ALLOW,Allowed with a row limit,APRA CPS 230,Operational risk management,unverified
+R8,DENY,Your role may not ask questions,APRA CPS 234,Access control,unverified
