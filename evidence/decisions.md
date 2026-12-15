@@ -1,20 +1,40 @@
 # Decisions
 
-## D1. dbt metadata is the policy source
-Data owners change access by editing a tag. Rejected: a separate policy file (drifts from the models). A tag edit is
-an access change and is reviewed as one.
+**Draft for review.**
+
+## D1. dbt column tags are the policy source
+- **Context:** data owners need to control access without a code change.
+- **Decision:** classification and masking live in `schema.yml`; the build and the rules read them.
+- **Alternatives:** a separate policy file (drifts from the models); database grants (DuckDB has none).
+- **Consequence:** a tag edit is an access change and is reviewed as one.
 
 ## D2. DuckDB for data, SQLite for records, rules in git
-The audit log needs small writes from more than one process, out of reach of data queries. Rejected: DuckDB only
-(write locking, records beside data); rules in SQLite (no review or history). Cost: a second file.
+- **Context:** the audit log needs small writes from more than one process, out of reach of data queries.
+- **Decision:** DuckDB holds masked data; SQLite holds audit and approvals; rules and catalogue stay in git.
+- **Alternatives:** DuckDB only (write locking, records beside data); rules in SQLite (no review or history).
+- **Consequence:** a second file to explain and back up; no new package.
 
-## D3. Queries see a database that holds only masked data
-Rejected: relying on the table rule over the build database, where one analysis bug exposes raw data. Cost: a publish
-step, and data is as fresh as the last build.
+## D3. Queries see a database holding only masked data
+- **Context:** the build database also holds raw tables, and DuckDB has no roles.
+- **Decision:** publish masked results into a separate file and open only that one.
+- **Alternatives:** rely on rule R2 alone (one analysis bug would expose raw data).
+- **Consequence:** an extra step, and data is as fresh as the last build.
 
 ## D4. Cedar decides; Python only collects facts
-Rules are readable without reading the parser. Rejected: conditions in Python; a separate policy server.
+- **Context:** rules must be readable by someone who does not read the parser.
+- **Decision:** analysis reports facts, Cedar returns the decision and rule.
+- **Alternatives:** conditions in Python (simpler, harder to review); a separate policy server.
+- **Consequence:** a second language, and the facts become a contract.
 
-## D5. Run SQL regenerated from the checked syntax tree
-The checker and DuckDB never read different text. Cost: column headings can change and some syntax is lost. Approval
-hashes the checked SQL and records both.
+## D5. Run SQL regenerated from the checked tree
+- **Context:** the checker and the database may read the same text differently.
+- **Decision:** execute SQL generated from what was checked, never the submitted text.
+- **Alternatives:** run the submitted text.
+- **Consequence:** column headings can change; approval hashes the checked SQL and records both.
+
+## D6. Saved AI answers in the core path
+- **Context:** a reviewer must run it with no key or paid account.
+- **Decision:** questions and their AI-written SQL are stored in `examples/`.
+- **Alternatives:** require a model key; ship a local model (large download).
+- **Consequence:** no live AI is shown, and model accuracy is not tested. A live model is a later addition behind the
+  same entry point.
