@@ -9,6 +9,8 @@
 | `executor.py` | run checked SQL read only on the served file, no file access, time, memory and row limits | built |
 | `store.py` | tamper-evident audit chain in SQLite (approvals are added in phase 3) | audit built |
 | `service.py` | the one entry point: decide, run if allowed, record, return; no record means no rows | built |
+| `sources.py` | where SQL comes from: saved answers, or one OpenAI-compatible provider; optional second-model review | built |
+| `ui.py` | optional Streamlit page over the same service | built |
 | `cli.py` | `demo`, `ask <id>`, `sql "<SQL>"`, `list`, `verify-audit`; all through the service | built |
 
 The checks the load enforces are listed in `docs/standards.md`: layers, column names and metadata.

@@ -32,6 +32,7 @@ class Answer:
     columns: tuple[str, ...] | None = None
     rows: list[tuple[Any, ...]] | None = None
     truncated: bool = False
+    sql: str = ""  # the SQL as submitted, so a person can see what was asked of the data
 
 
 class Service:
@@ -46,6 +47,9 @@ class Service:
 
     def ask(self, user: str, role: str, sql: str, question_id: str | None = None,
             reviewed_against: str | None = None) -> Answer:
+        return dataclasses.replace(self._ask(user, role, sql, question_id, reviewed_against), sql=sql)
+
+    def _ask(self, user: str, role: str, sql: str, question_id: str | None, reviewed_against: str | None) -> Answer:
         question_id = question_id or uuid.uuid4().hex[:12]
         decision = decide(role, sql, self._views, self._controls)
         if decision.outcome == "ALLOW" and reviewed_against and self.settings.review_enabled:

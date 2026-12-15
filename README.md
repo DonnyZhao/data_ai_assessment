@@ -54,6 +54,14 @@ python -m governed_sql.cli verify-audit
 
 Other commands: `list` shows the saved questions, `ask <id>` runs one, `sql "<SQL>"` runs any text through the same rules.
 
+Optional, a browser page to ask questions (needs `pip install -r requirements-ui.txt`; the core path does not):
+
+```bash
+streamlit run src/governed_sql/ui.py
+```
+
+It shows the decision, the rule and control, the SQL, and the rows. It is a thin layer over the same service.
+
 Run every check, as CI does (`./verify.sh fast` skips the 28 slow tests that rebuild a broken copy of the dbt project):
 
 ```bash

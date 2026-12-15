@@ -1,0 +1,2 @@
+# optional: the browser page (streamlit run src/governed_sql/ui.py). The core path does not need it.
+streamlit==1.68.0
