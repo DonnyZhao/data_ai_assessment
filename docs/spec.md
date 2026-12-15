@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.3, **draft for the owner's review** |
+| Version | 1.4, **draft for the owner's review** |
 | Owner | repository owner |
 | Built today | stage 1, load. Everything else is specified, not built |
 
@@ -86,6 +86,54 @@ Source: the public Chinook sample (MIT). The customers are fictitious.
 All other columns are public. Only the `marts` layer is served; layers and names follow `docs/standards.md`.
 **Guarantees:** every served column has a classification; no raw table is served;
 keys are unique and not null; each invoice has a customer. A build that cannot keep these fails and serves nothing.
+
+### 4.1 How dbt and its ecosystem are used
+dbt is the data tool for the whole stage 1. A reviewer should be able to see how it is used to **develop**, to **run in
+production**, and to **check data quality**. The naming and layering rules are in `docs/standards.md`.
+
+**Development**
+
+| Need | How dbt is used | Where |
+|---|---|---|
+| a layered project | `raw_` seeds, `stg_` staging, `int_` intermediate, `dim_` and `fct_` marts, one schema each | `dbt/models/`, `dbt/seeds/` |
+| one place for masking | the `masked_select` macro writes the masking SQL from column tags in `schema.yml` | `dbt/macros/` |
+| documented models | descriptions and tags beside the model, in the folder's `schema.yml` | `models/*/schema.yml` |
+| quick feedback | `dbt build -s <model>+` builds one model, its children and their tests | run from `dbt/` |
+| a standard that holds | the load fails if a name, folder or dependency breaks the standard | `pipeline.py`, A9 and S1 to S5 |
+| reuse | packages installed once by `dbt deps`: `dbt_utils` and `dbt_expectations` (the maintained metaplane fork) | `dbt/packages.yml` |
+
+**Production operation**
+
+| Need | How | State |
+|---|---|---|
+| one command, same everywhere | `./verify.sh` runs `dbt build` (seed, run and test) and CI runs the same script | built, CI not yet run |
+| fail closed | a failing model or test stops the load; nothing is published (A9) | built |
+| run from the service | `python -m governed_sql.pipeline` runs `dbt build` and then publishes | built |
+| environments | one `profiles.yml` target per environment; only the adapter and credentials change (standards section 3) | explained, not built |
+| lineage and docs | `dbt docs generate` gives the model graph and column documentation | available, not published |
+| run history | each run writes `run_results.json` and `manifest.json`; the pipeline reads the manifest | built |
+| next steps in production | `elementary` for run and test monitoring, `audit_helper` to compare relations when a model changes, `dbt_project_evaluator` to check the project against best practice | named, not installed |
+
+**Data quality.** Every check is a dbt test in the model's `schema.yml`, so it runs with `dbt build` and a failure
+stops the load. Pytest does not repeat them; it only proves that a failing check stops the load.
+
+| Check | dbt test | Applied to |
+|---|---|---|
+| unique and not null | `unique`, `not_null` | every key; required columns |
+| link to the parent | `relationships` | invoice to customer, line to invoice and track, track to genre |
+| reconciliation with the parent | row counts equal the parent layer, and sums of `total`, `unit_price` and `quantity` equal | each `stg_` to its `raw_`; each mart to its `stg_`; `int_` to `stg_` |
+| expected size | `expect_table_row_count_to_equal` | every mart |
+| value range | `expect_column_values_to_be_between` | `total`, prices, quantity, track length |
+| format | `expect_column_values_to_match_regex` | hashed email, `sales_month` |
+| masking worked | `accepted_values` of `***` | every redacted column |
+| shape does not drift | `expect_table_column_count_to_equal` | every mart |
+| no duplicate combination | `dbt_utils.unique_combination_of_columns` | an invoice line per invoice and track |
+| nothing lost across tables | `expect_column_distinct_count_to_equal_other_table` | customers in invoices and customers |
+| every column is classified | the `masked_select` macro and the publish step | every mart column |
+
+Two sources of tests exist on purpose. The `expect_*` tests in `dbt/tests/generic/` are our own and need no download.
+The `dbt_expectations.` and `dbt_utils.` tests come from the packages and need `dbt deps` once at setup, as `pip
+install` does. Neither needs the network when the load runs.
 
 ## 5. Rules
 Checked in this order; the first that applies is reported.

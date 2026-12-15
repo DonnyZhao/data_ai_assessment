@@ -28,3 +28,7 @@ written inside the build window but is informed by that attempt; the sample data
   asked after accepting phase 1, and the gap was real: it did not follow dbt's common structure, which the bank's
   engineers would expect. Fixed as step 1.9 with a written standard (`docs/standards.md`) and a build check, so the
   convention cannot drift. The agent should have raised the naming question before phase 1 was offered for acceptance.
+- The agent wrote its own test macros instead of using the dbt-expectations package, to avoid a download. The owner
+  said to keep them and install the package too, taking the package list from the `dbt-demo` project. The agent found
+  that `calogica/dbt_expectations` is deprecated and pinned the `metaplane` fork. One new test (missing packages) passed
+  before any code was written, because dbt already refuses to run without them; it stays as a regression test.

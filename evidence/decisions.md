@@ -64,3 +64,15 @@
 - **Consequence:** more files for a small sample, which is the cost of a standard that scales. The warehouse can change
   (see standards section 3) without changing the layers.
 - **Raised by:** the owner, in review of phase 1. The agent had not applied it.
+
+## D10. Data quality is dbt tests, with a package and a few local macros
+- **Context:** the owner wants data checks where dbt engineers expect them, using the dbt ecosystem, and the brief wants
+  a simple setup.
+- **Decision:** checks are dbt tests in `schema.yml` (not pytest assertions on data). The maintained
+  `metaplane/dbt_expectations` and `dbt_utils` packages are pinned in `dbt/packages.yml` and installed once by
+  `dbt deps`. A few local `expect_*` macros stay, so the basic checks work with no download.
+- **Alternatives:** only local macros (nothing to learn, but code to own); the Python Great Expectations tool (heavy,
+  a second place for checks); elementary and `dbt_project_evaluator` (useful in production, too much for this sample).
+- **Consequence:** setup has one more command, which needs the network once, like `pip install`. The load itself needs
+  none. The package list follows the owner's `dbt-demo` project.
+- **Raised by:** the owner. The first version had keys and one row-count check only.

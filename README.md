@@ -27,7 +27,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Load the data and publish the masked-only database:
+Install the dbt packages once (this needs the network, as `pip install` does; the load itself needs none):
+
+```bash
+cd dbt && dbt deps && cd ..
+```
+
+Load the data and publish the marts-only database:
 
 ```bash
 python -m governed_sql.pipeline

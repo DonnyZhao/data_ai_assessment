@@ -4,7 +4,7 @@
 |---|---|
 | Version | 2.1 |
 | Window | first commit 16:29, final commit by 19:29 (2026-12-15) |
-| Now | phase 1 accepted, step 1.9 added and awaiting review; phase 2 next |
+| Now | phase 1 accepted, steps 1.9 and 1.10 added and awaiting review; phase 2 next |
 
 ## Phases
 ```mermaid
@@ -35,12 +35,13 @@ Each step has its own files, command and check.
 | 1.1 | load sample and policy data | `dbt/seeds/` | `dbt seed` | 7 seeds load | done |
 | 1.2 | mask by column tag | `models/marts/schema.yml`, `macros/masked_select.sql` | `dbt run` | 6 marts build | done |
 | 1.3 | derived `int_invoice_customer` and `fct_sales` | `models/intermediate/`, `models/marts/fct_sales.sql` | `dbt run -s +fct_sales` | 412 rows | done |
-| 1.4 | data tests | `schema.yml`, `dbt/tests/` | `dbt test` | 34 pass | done |
+| 1.4 | data tests | `schema.yml`, `dbt/tests/` | `dbt test` | keys and links pass | done |
 | 1.5 | rule and control catalogue | `seeds/policy_controls.csv` | `dbt seed -s policy_controls` | 8 rules | done |
 | 1.6 | **one-off:** export the AI policy reference | `scripts/export_policy_reference.sh`, `seeds/ai_policy_reference.csv` | see below | owner reads CSV and `docs/policy-reference.md` | done |
 | 1.7 | publish masked-only data and policy bundle | `src/governed_sql/pipeline.py` | `python -m governed_sql.pipeline` | no raw table served | done |
 | 1.8 | rules name controls by id; a missing id fails the build (A16) | `policy_controls.csv`, `seeds/schema.yml`, `pipeline.py` | `./verify.sh` | an unknown control fails the load | done |
 | 1.9 | **added after review:** dbt layers and naming standard, enforced by the load | `docs/standards.md`, `models/{staging,intermediate,marts}/`, `pipeline.py` | `./verify.sh` | a wrongly named or mislayered model fails the load | built, to review |
+| 1.10 | **added after review:** data quality as dbt tests: not null, unique, links, ranges, mask checks, reconciliation with parent tables; packages `dbt_utils` and `dbt_expectations` from `packages.yml` | `schema.yml` files, `dbt/tests/generic/`, `dbt/packages.yml`, `verify.sh` | `cd dbt && dbt deps && dbt build` | 108 dbt tests pass; each kind of bad data fails the load | built, to review |
 
 Run `dbt` commands from the `dbt/` folder with the virtualenv active; `dbt seed` comes first. They write the build
 database only. **Queries see changes after `python -m governed_sql.pipeline`**, run from the root, which does 1.1 to 1.7.

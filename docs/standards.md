@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0 |
+| Version | 1.1 |
 | Applies to | everything under `dbt/` |
 | Enforced by | `governed_sql.pipeline` (the load fails) and `tests/test_data.py` |
 | Based on | dbt's published project-structure guidance, with one addition: the **masking** rule |
@@ -42,6 +42,9 @@ flowchart LR
 | S9 | `dim_` is a descriptive entity (customer, track); `fct_` is an event or measure (invoice, line, sale) | the same meaning across teams | reviewed |
 | S10 | names are lower snake case, singular, no abbreviations the business does not use | readable by non-engineers | reviewed |
 | S11 | a new model adds its rows to the folder's `schema.yml` with a description | documentation travels with the model | reviewed |
+| S12 | every model has `unique` and `not_null` on its key; every marts model reconciles to its parent (row count, and sums of measures) | a layer must account for what it was built from | enforced by the tests that exist; adding them to a new model is reviewed |
+| S13 | data quality is a dbt test in `schema.yml`, never a pytest assertion on data | one place, runs everywhere, ports to the warehouse | reviewed |
+| S14 | packages are pinned in `dbt/packages.yml` and installed by `dbt deps`; prefer a package test to a new macro | less code to own | reviewed |
 
 "Reviewed" means a human checks it in the pull request. The pull request checklist is in section 4.
 
@@ -61,12 +64,24 @@ The standard does not depend on DuckDB. Only these change:
 Model SQL stays ANSI where possible. DuckDB-only functions (such as `strftime`) are the first thing to review in a
 port, and the `sales_month` column in `int_invoice_customer` is the one example today.
 
+### Packages
+| Package | Use | State |
+|---|---|---|
+| `dbt_utils` | `unique_combination_of_columns` | installed |
+| `metaplane/dbt_expectations` | range, regex, row count, column count, distinct count, aggregation checks | installed (the `calogica` original is deprecated) |
+| `elementary` | run and test monitoring in production | next step, not installed |
+| `audit_helper` | compare a relation before and after a change | next step, not installed |
+| `dbt_project_evaluator` | checks the project against dbt best practice | next step, not installed |
+
+The `expect_*` tests in `dbt/tests/generic/` are local copies that need no download. Where the package has the same
+test, call it with the `dbt_expectations.` prefix and delete the local one.
+
 ## 4. Pull request checklist for a new model
 
 - [ ] it sits in the right folder and starts with the right prefix
 - [ ] it reads only the layer below it
 - [ ] a marts model uses `masked_select` and every column is tagged
-- [ ] its keys have `unique` and `not_null` tests
+- [ ] its keys have `unique` and `not_null` tests, and it reconciles to its parent
 - [ ] the folder's `schema.yml` has a description for it
 - [ ] `./verify.sh` passes
 
