@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 2.0 |
+| Version | 2.1 |
 | Window | first commit 16:29, final commit by 19:29 (2026-12-15) |
 | Now | phase 1 built, all 8 steps; awaiting the owner's acceptance |
 
@@ -55,6 +55,9 @@ database only. **Queries see changes after `python -m governed_sql.pipeline`**, 
 | 2.3 | audit log | `store.py` | an edited record is detected | A8 | to do |
 | 2.4 | read-only run, one entry point | `executor.py`, `service.py` | audit not reachable by query | A1, A2, A15 | to do |
 | 2.5 | saved questions, command line, demo | `examples/`, `cli.py` | `python -m governed_sql.cli demo` answers one, refuses one | A1, A17 | to do |
+| 2.6 | SQL source interface, provider settings, stub provider | `sources.py`, `.env.example` | a stub provider's hostile SQL is refused; a missing endpoint is refused | A18, A19 | to do |
+| 2.7 | **optional:** live provider through one OpenAI-compatible endpoint | `sources.py` | the owner runs one question with their own endpoint; result in `verify.md` | | optional |
+| 2.8 | **optional:** HTTP endpoint for AI agents, localhost only | `api.py` | an agent call is checked, held or refused like a command-line call | | optional |
 
 ## Phase 3: govern
 | Step | What | Files | Check | Criteria | State |
@@ -79,8 +82,9 @@ database only. **Queries see changes after `python -m governed_sql.pipeline`**, 
 ## Risks
 | Risk | Response |
 |---|---|
-| time runs out before there is a working workflow | 2.2 to 2.5 come before anything optional |
+| time runs out before there is a working workflow | 2.2 to 2.6 come before anything optional |
 | the analysis misses a way to read a column | refuse unknown constructs; only masked data is served |
+| a live provider is unavailable or changes behaviour | the saved source is the default; the live path is optional and tested with a stub |
 | the Cedar library behaves unexpectedly | fall back to Python rules and record why |
 | unverified control references | marked and reviewed before publishing |
 

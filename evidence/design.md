@@ -15,7 +15,7 @@ flowchart LR
         S[Seeds: sample and policy data] --> DBT[dbt: mask by tag, transform, test] --> D[(DuckDB: masked data only)]
     end
     subgraph ask [2. Ask]
-        U[Analyst] --> Q[Saved AI-written SQL]
+        U[Analyst] --> Q[SQL source: saved, or a configured LLM provider]
     end
     subgraph govern [3. Govern]
         A[Understand the SQL] --> P[Apply rules]
@@ -30,6 +30,11 @@ flowchart LR
     P -- refuse --> U
     DBT -- tags and control catalogue --> P
 ```
+
+## Extending it
+The SQL source is a small interface. The default is saved answers, so a reviewer needs no key or network. The owner
+can point it at any provider that speaks the OpenAI-compatible API, a hosted model, a local one or a gateway,
+through environment settings. The rules do not change, because they check the SQL and not who wrote it.
 
 ## Three outcomes
 | Ask | Outcome |

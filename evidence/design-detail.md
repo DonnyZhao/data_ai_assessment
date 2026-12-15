@@ -12,6 +12,7 @@
 | policy | decision and rule id | parse or run SQL | `rules.cedar`, `policy.py` | planned |
 | executor | run checked SQL read only, with limits | accept unchecked text | `executor.py` | planned |
 | records | audit chain, approvals | store result rows | `store.py` | planned |
+| sources | give the service SQL: saved answers, or a configured provider | send data values; decide | `sources.py` | planned |
 | service | the one entry point | hold rules of its own | `service.py` | planned |
 
 Facts and decisions are separate so a reviewer can read the rules without reading the parser.

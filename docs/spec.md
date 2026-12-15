@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.2, **draft for the owner's review** |
+| Version | 1.3, **draft for the owner's review** |
 | Owner | repository owner |
 | Built today | stage 1, load. Everything else is specified, not built |
 
@@ -15,7 +15,7 @@ or, only for a suspected query, holds it for a second person. Every outcome is r
 | In scope | Out of scope |
 |---|---|
 | load sample and policy data with dbt | real authentication |
-| mask personal data by column tag | a live model call (answers are saved) |
+| mask personal data by column tag | a live model in the core path (it is optional configuration) |
 | check, run, hold or refuse SQL | a browser screen |
 | second-person approval | schedules, incremental or late-arriving data |
 | tamper-evident audit log | cloud deployment (explained, not built) |
@@ -54,6 +54,22 @@ Being written by AI does not by itself send a query to a person. Each query take
 
 "Suspected" is decided by fixed rules, not by a model's opinion, so the same query always takes the same lane.
 A new kind of suspicion is added as a rule, with a test.
+
+### 3.2 Where the SQL comes from
+The service takes SQL from a **SQL source**. Nothing downstream knows or trusts which one it was.
+
+| Source | When | Needs |
+|---|---|---|
+| `saved` (default) | always works; answers are stored in `examples/` | nothing |
+| `provider` | the owner sets it in the environment | a key or a local endpoint |
+
+- A provider is reached through one OpenAI-compatible endpoint (a hosted model, a local one, or a gateway that fronts
+  many models). Another provider is added by configuration, not code.
+- The prompt carries model and column names and their tags. **It never carries data values.**
+- Whatever a source returns is untrusted and goes through the same rules, hold and audit as any other SQL.
+- The audit record names the source, and for a provider its name and model. Keys are never logged or stored.
+- If no provider is configured, or it fails, the service says so and refuses. It does not fall back silently.
+- The saved answers were written by the coding agent during the build. They are not captured from a product model.
 
 ## 4. Data contract
 Source: the public Chinook sample (MIT). The customers are fictitious.
@@ -147,6 +163,14 @@ stored.** Log lines carry ids and decisions, never SQL text or values.
 | `GOVSQL_TIMEOUT_SECONDS` | 5 | 1 to 60 |
 | `GOVSQL_MEMORY_LIMIT_MB` | 256 | 64 to 4096 |
 | `GOVSQL_STATE_DIR` | `var` | a folder |
+| `GOVSQL_SQL_SOURCE` | `saved` | `saved` or `provider` |
+| `GOVSQL_LLM_BASE_URL` | none | required when the source is `provider` |
+| `GOVSQL_LLM_MODEL` | none | required when the source is `provider` |
+| `GOVSQL_LLM_API_KEY` | none | optional, for endpoints that need one |
+| `GOVSQL_LLM_TIMEOUT_SECONDS` | 20 | 1 to 120 |
+
+Values are read from the environment, which the owner may fill from a private `.env.dev`. That file is never committed.
+Names carry the `GOVSQL_` prefix so they cannot collide with other projects' settings.
 
 ## 10. Known limitations
 Small groups and repeated queries can still reveal individuals. Public columns together (company, city, country) may
@@ -173,3 +197,5 @@ from the end. Roles are self-declared. Saved answers say nothing about model acc
 | A15 | a query | tries to read audit or approvals | it cannot; only the executor opens data for queries | 2 |
 | A16 | a rule naming a control | the control is not in the policy reference | build fails | 2 |
 | A17 | an AI-written query that is not suspected | asked | rows with no human step | 2 |
+| A18 | a stub provider returns hostile SQL | asked | refused or held like any other SQL | 2 |
+| A19 | `provider` is chosen with no endpoint, or the provider fails | asked | refused with a clear message, no fallback | 2 |
