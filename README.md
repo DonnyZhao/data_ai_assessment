@@ -80,6 +80,17 @@ See the masked data after a build:
 python -c "import duckdb; print(duckdb.connect('var/serving.duckdb', read_only=True).sql('select customer_id, first_name_masked, country from marts.dim_customer limit 3'))"
 ```
 
+## Known limitations
+These are stated in `evidence/verify.md` section 6 with the tests that do and do not cover them.
+- **Identity is self-declared.** The page has User and Role boxes, not a sign-in. The approval rules are enforced, but anyone can claim a role. A real deployment would take identity from the bank's single sign-on.
+- **Default answers are saved ones.** With no AI key the service answers only the nine saved questions. Live model accuracy was tried on 11 questions with one model and is not a measure of how often a model is right.
+- **Small, synthetic data.** A public sample (59 customers, 412 invoices) in DuckDB by default; the SQLite audit log has one writer. Snowflake is an optional second target (`evidence/snowflake.md`); the live model has not been run against it.
+- **The request-word rules are fixed lists** (R9 words, R11 patterns). A reworded request can get past them; R1, the read-only executor and the masking still stand behind them.
+- **Not built:** a `status` command and log lines (A12), a read-only Snowflake role, and the Snowflake test in CI.
+
+## Guarded failures and degrade mode
+Every refusal is a designed outcome, recorded in the audit chain: a validation rejection (`DENY` R1 to R5, R8 to R11), a held request (`NEEDS_APPROVAL` R6), a build that stops on an untagged column, and a refused unsafe `.env.local`. With no key, no network or an unreachable model, the page falls back to the saved answers and says so. See `evidence/operate.md` for the recovery from each.
+
 ## Settings
 Nothing is required. To change a setting or choose an AI provider, copy `.env.example` to `.env.local`, edit it and run
 `chmod 600 .env.local`. Git ignores that file, so keys stay private. A real environment variable overrides it.

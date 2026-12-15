@@ -61,3 +61,9 @@ today. This is a stated gap, not a hidden one.
 - The service is single-machine (DuckDB and SQLite files). Scaling out and the Snowflake path are described in
   `docs/standards.md` and `evidence/design-detail.md`, not built.
 - The word list behind R9 and the pattern list behind R11 are incomplete by nature; the read-only executor and R1 stand behind R9.
+
+## Promotion to a cloud environment
+How this slice would be built, verified and promoted (pull-request checks, a staging run of the dbt build, tests and policy
+validation, then production on a cloud warehouse with the audit log sent to the bank's monitoring) is in
+[design-detail.md section 6](design-detail.md). The same `./verify.sh` is the gate at every stage. The load and the service were
+built and tested on Snowflake as the second target: see [snowflake.md](snowflake.md).
