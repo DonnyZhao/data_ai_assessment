@@ -86,3 +86,11 @@
 - **Consequence:** setup has one command that needs the network. In production the packages would come from an internal
   mirror or a prebuilt image. If a reviewer must run with no network at all, the decision is reversed.
 - **Raised by:** the owner, who settled it: listing the packages with their versions is enough.
+
+## D12. Column-level access control here; row access control is a warehouse feature
+- **Context:** DuckDB cannot restrict which rows a user sees, and a service that fakes it would be easy to get wrong.
+- **Decision:** control access by column, from the tags. A query on public columns needs no further check. Row access
+  control is stated as out of scope and mapped to Snowflake row access policies, driven by the same tags and roles.
+- **Alternatives:** filter rows in the service by role (looks like a control, but the database does not enforce it).
+- **Consequence:** every allowed caller sees all rows of the columns they may read. This is listed in the known limits.
+- **Raised by:** the owner.

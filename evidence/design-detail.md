@@ -109,6 +109,7 @@ dialect, so another warehouse needs its dialect, function list and hostile cases
 ## 7. Gap to production
 | Today | A bank would need |
 |---|---|
+| column-level control only; no row access control | row access policies by role, driven by the same tags (Snowflake) |
 | self-declared roles | single sign-on and managed roles |
 | controls in one service | permissions also enforced by the database, and only the service holding credentials |
 | local records | protected storage, chain head held elsewhere, retention |

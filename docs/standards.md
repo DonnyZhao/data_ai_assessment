@@ -58,6 +58,7 @@ The standard does not depend on DuckDB. Only these change:
 | profile | `dbt/profiles.yml` with a file path | a profile per environment, credentials from the secret store |
 | schemas | schemas inside one file | one database per environment, the same five schemas |
 | masking | the `masked_select` macro | the same tags can drive native masking policies, which is the production target |
+| row access | not applied; DuckDB has no row access control | row access policies by role, driven by the same tags |
 | serving | a copied, masked-only database | a role that can read `marts` only, never `raw`, `staging` or `intermediate` |
 | seeds | sample CSV files | loaded by the ingestion tool; `raw_` tables are not seeds |
 

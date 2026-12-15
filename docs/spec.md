@@ -152,6 +152,8 @@ Checked in this order; the first that applies is reported.
 The related controls are our interpretation, not a compliance claim.
 
 ### 5.1 What "row level" means (R6)
+Here "row level" means **detail rows are exposed** to the caller. It is not row access control (section 5.3).
+
 A query is row level when it uses a confidential column **and** either:
 
 | Condition | Example held | Why |
@@ -160,6 +162,20 @@ A query is row level when it uses a confidential column **and** either:
 | an identifying column is used, other than to join two keys or inside `count` | `sum(total) ... where customer_id = 5` | a total for one person is that person's data |
 
 This reduces inference; it does not remove it (section 10).
+
+### 5.3 Scope of access control
+Access control here is by **column**, from the tags, and it works the same way in any warehouse.
+
+| Query reads | Result |
+|---|---|
+| only public columns | allowed, with the row limit; nothing more is checked |
+| a personal column | already masked in the marts, so the caller never sees the real value |
+| a confidential column | allowed as `sum`, `avg` or `count`; otherwise held for a second person (R6) |
+
+**Not applied: row access control**, which decides which rows each user may see (for example, only their own region).
+DuckDB has no such feature, and the service does not simulate it, so every allowed caller sees every row of the
+columns they may read. In Snowflake this is done by row access policies, driven by the same tags and the user's role
+(`docs/standards.md` section 3).
 
 ### 5.2 AI policy reference
 The controls that rules refer to come from the owner's AI governance catalogue (DATAP.AI, Postgres on EC2).
@@ -230,7 +246,7 @@ owner's private file: git ignores it, and it is the only place a key is kept.
 ## 10. Known limitations
 Small groups and repeated queries can still reveal individuals. Public columns together (company, city, country) may
 identify someone. Hashed email can be guessed. The audit chain shows an edited or removed record, not records cut
-from the end. Roles are self-declared. Saved answers say nothing about model accuracy.
+from the end. There is no row access control: every allowed caller sees all rows of the columns they may read. Roles are self-declared. Saved answers say nothing about model accuracy.
 
 ## 11. Acceptance criteria
 | Id | Given | When | Then | Phase |
