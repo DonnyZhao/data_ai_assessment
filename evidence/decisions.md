@@ -53,3 +53,14 @@
 - **Decision:** export the needed rows to a reviewed seed file.
 - **Alternatives:** query Postgres at run time (needs credentials, breaks a clean checkout); write our own only.
 - **Consequence:** a snapshot that can go stale, and it becomes public with the repository.
+
+## D9. A dbt naming and layering standard, enforced by the build
+- **Context:** many engineers will add models. Without one standard each chooses names and layers, and masking gets
+  copied or skipped. The first version had one flat `masked` schema, which hid the layers and overstated what it did.
+- **Decision:** `raw_` seeds, `stg_` staging, `int_` intermediate and `dim_` / `fct_` marts, each in its own schema and
+  folder, following dbt's published guidance. Only marts are served. The rules are in `docs/standards.md`, and the
+  load fails when a name, folder or dependency breaks them.
+- **Alternatives:** the flat schema (simple, but not how a team works); a written standard with no check (it drifts).
+- **Consequence:** more files for a small sample, which is the cost of a standard that scales. The warehouse can change
+  (see standards section 3) without changing the layers.
+- **Raised by:** the owner, in review of phase 1. The agent had not applied it.

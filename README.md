@@ -48,7 +48,7 @@ cd dbt && dbt seed && dbt run && dbt test && cd ..
 See the masked data after a build:
 
 ```bash
-python -c "import duckdb; print(duckdb.connect('var/serving.duckdb', read_only=True).sql('select customer_id, first_name, country from masked.customer limit 3'))"
+python -c "import duckdb; print(duckdb.connect('var/serving.duckdb', read_only=True).sql('select customer_id, first_name, country from marts.dim_customer limit 3'))"
 ```
 
 ## Settings
@@ -59,7 +59,7 @@ Nothing is required. To change a setting or choose an AI provider, copy `.env.ex
 | Symptom | Fix |
 |---|---|
 | install fails to find packages | the `python3` in use is too old; create the venv with `python3.12` |
-| build fails with `Untagged column` or `Missing or invalid tag` | tag the column in `dbt/models/masked/schema.yml`; this is the control working |
+| build fails with `Untagged column` or `Missing or invalid tag` | tag the column in `dbt/models/marts/schema.yml`; this is the control working |
 
 ## Find your way
 | Read | To learn |

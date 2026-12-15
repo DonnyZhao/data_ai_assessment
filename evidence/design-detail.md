@@ -6,7 +6,7 @@
 | Component | Owns | Must not | Where | State |
 |---|---|---|---|---|
 | dbt project | load, masking, tags, data tests, control catalogue | decide about queries | `dbt/` | built |
-| pipeline | run dbt; publish masked-only database and policy bundle | publish an untagged column | `pipeline.py` | built |
+| pipeline | run dbt; enforce the naming standard; publish the marts-only database and policy bundle | publish an untagged column | `pipeline.py` | built |
 | settings | read and validate configuration | accept a bad value | `config.py` | built, untested |
 | analysis | facts about the SQL, and the checked SQL | decide | `analysis.py` | planned |
 | policy | decision and rule id | parse or run SQL | `rules.cedar`, `policy.py` | planned |

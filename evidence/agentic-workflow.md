@@ -24,3 +24,7 @@ written inside the build window but is informed by that attempt; the sample data
 - Told not to keep asking, the agent tried to build every remaining phase in one go. The owner asked why. The agent now does one reviewable piece at a time, without permission questions.
 - The agent chose `make` without asking. The owner does not use it, so it was replaced by plain `dbt` and Python commands and `verify.sh`.
 - An edit script stopped partway and the agent committed and reported the change as done. The owner's documents were incomplete for one commit; the agent checked the commit and finished the edits in the next.
+- Phase 1 was built with a flat `masked` schema and no staging, intermediate or fact and dimension naming. The owner
+  asked after accepting phase 1, and the gap was real: it did not follow dbt's common structure, which the bank's
+  engineers would expect. Fixed as step 1.9 with a written standard (`docs/standards.md`) and a build check, so the
+  convention cannot drift. The agent should have raised the naming question before phase 1 was offered for acceptance.

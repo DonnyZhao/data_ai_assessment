@@ -76,14 +76,15 @@ Source: the public Chinook sample (MIT). The customers are fictitious.
 
 | Model | Rows | Keys (identifying) | Personal, masked | Confidential |
 |---|---|---|---|---|
-| customer | 59 | customer_id | first_name, last_name, address, postal_code, phone, fax (redacted); email (hashed) | |
-| invoice | 412 | invoice_id, customer_id | billing_address, billing_postal_code (redacted) | total |
-| invoiceline | 2,240 | invoice_line_id, invoice_id | | unit_price, quantity |
-| sales (derived) | 412 | invoice_id, customer_id | | total |
-| track | 3,503 | | | |
-| genre | 25 | | | |
+| dim_customer | 59 | customer_id | first_name, last_name, address, postal_code, phone, fax (redacted); email (hashed) | |
+| fct_invoice | 412 | invoice_id, customer_id | billing_address, billing_postal_code (redacted) | total |
+| fct_invoice_line | 2,240 | invoice_line_id, invoice_id | | unit_price, quantity |
+| fct_sales (derived) | 412 | invoice_id, customer_id | | total |
+| dim_track | 3,503 | | | |
+| dim_genre | 25 | | | |
 
-All other columns are public. **Guarantees:** every served column has a classification; no raw table is served;
+All other columns are public. Only the `marts` layer is served; layers and names follow `docs/standards.md`.
+**Guarantees:** every served column has a classification; no raw table is served;
 keys are unique and not null; each invoice has a customer. A build that cannot keep these fails and serves nothing.
 
 ## 5. Rules
@@ -93,7 +94,7 @@ Checked in this order; the first that applies is reported.
 |---|---|---|---|---|
 | R8 | only `analyst` or `approver` may ask | DENY | role `intern` | APRA CPG 235 |
 | R1 | one statement, read only | DENY | `delete from invoice` | APRA CPS 234 |
-| R2 | only the masked models | DENY | `select * from raw.raw_customer` | Privacy Act APP 11 |
+| R2 | only the marts models | DENY | `select * from raw.raw_customer` | Privacy Act APP 11 |
 | R4 | only functions on the allowed list | DENY | `read_csv('/etc/passwd')` | APRA CPS 234 |
 | R3 | every column read is tagged | DENY | a column with no tag | APRA CPG 235 |
 | R5 | anything that cannot be checked, or any policy error | DENY | unparsable text | APRA CPS 230 |
