@@ -32,12 +32,14 @@
 - **Alternatives:** run the submitted text.
 - **Consequence:** column headings can change; approval hashes the checked SQL and records both.
 
-## D6. Saved AI answers in the core path
+## D6. Saved AI answers by default; real providers by configuration
 - **Context:** a reviewer must run it with no key or paid account.
-- **Decision:** questions and their AI-written SQL are stored in `examples/`.
+- **Decision:** questions and their AI-written SQL are stored in `examples/`, behind a SQL source interface that a
+  configured provider can also fill.
 - **Alternatives:** require a model key; ship a local model (large download).
-- **Consequence:** no live AI is shown, and model accuracy is not tested. A live model is a later addition behind the
-  same entry point.
+- **Consequence:** by default no live AI is shown and model accuracy is not tested. A provider is chosen by
+  environment settings through one OpenAI-compatible endpoint, and its output meets the same rules. The control does
+  not depend on which model is used. The same codebase runs with no key.
 
 ## D7. A human only for suspected queries
 - **Context:** approving every AI-written query would not scale, and reviewers would stop reading them.

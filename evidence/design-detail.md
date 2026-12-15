@@ -44,6 +44,9 @@ sequenceDiagram
 | Threat | Stopped by | Remaining risk |
 |---|---|---|
 | AI or a user writes destructive SQL | R1; read-only connection | |
+| a configured provider returns hostile SQL | the same rules, hold and audit as any SQL | the analysis may miss a construct |
+| the question text steers the model | its output is checked, and the prompt holds names and tags, never values | a model may still write bad SQL, which is refused |
+| the provider key leaks | read from the environment; never logged, stored or committed | `.env.dev` handling is the owner's |
 | reads raw or personal data | R2; raw data is not in the served database; masking | hashed email can be guessed |
 | reads files or calls out | R4 allowed list; external access off | |
 | parser and database read the text differently | run SQL regenerated from the checked tree | the analysis may miss a construct |
