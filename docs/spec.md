@@ -1,85 +1,146 @@
-# Spec: load, ask, govern
+# Specification: load, ask, govern
 
-Status: agreed with the owner before the first commit.
-
-## 1. The one workflow
-1. **Load.** dbt loads sample data and policy reference data into DuckDB, and builds masked models from column tags.
-2. **Ask.** An analyst picks a question; an AI-written SQL answer is loaded.
-3. **Govern.** The service checks the SQL and returns rows, a refusal with a reason, or holds it for a second person.
-   Every outcome is recorded.
-
-## 2. Users
-| User | Wants |
+| | |
 |---|---|
-| Analyst | rows, or a clear reason why not |
-| Approver | approve or reject a sensitive query |
-| Data owner | control access by tagging columns in dbt |
+| Version | 1.1, **draft for the owner's review** |
+| Owner | repository owner |
+| Built today | stage 1, load. Everything else is specified, not built |
 
-## 3. Data
-Chinook sample sales tables (public, MIT). customer, invoice, invoiceline, track, genre, plus one small derived
-model, `sales` (invoice with country and month). Customers stand in for customers, invoices for transactions.
+## Summary
+AI can write SQL, but it cannot be trusted to run it. An analyst asks a data question; the service checks what the
+AI-written SQL would do, using column tags that data owners keep in dbt; it then returns rows, refuses with a reason,
+or holds the query for a second person. Every outcome is recorded.
 
-- **Personal (masked):** name, email, phone, fax, address, postal code, billing address and postal code.
-- **Confidential:** invoice total, unit price and quantity on invoice lines, and `sales.total`.
-- **Identifying:** personal columns and the customer, invoice and invoice line keys.
+## 1. Scope
+| In scope | Out of scope |
+|---|---|
+| load sample and policy data with dbt | real authentication |
+| mask personal data by column tag | a live model call (answers are saved) |
+| check, run, hold or refuse SQL | a browser screen |
+| second-person approval | schedules, incremental or late-arriving data |
+| tamper-evident audit log | cloud deployment (explained, not built) |
 
-## 4. Rules
-| Id | Rule | Outcome |
+## 2. People
+| Role | May | May not | Wants |
+|---|---|---|---|
+| `analyst` | ask; run their own approved request | approve | rows, or a clear reason why not |
+| `approver` | ask; approve or reject others' requests | approve their own | see exactly what they approve |
+| data owner (not a login) | change column tags through git review | | control access without changing code |
+
+Any other role is refused (R8). Roles are self-declared: this is a demonstration.
+
+## 3. Workflow
+```mermaid
+flowchart TD
+    A[user, role, question] --> B{saved answer?}
+    B -- no --> X[refused: no saved answer]
+    B -- yes --> C[check SQL]
+    C -- breaks a rule --> R[refused: rule, reason, control]
+    C -- row-level confidential --> H[held: pending approval]
+    C -- otherwise --> E[run read only] --> O[rows]
+    H -- another approver approves --> C2[check again] --> E
+    H -- rejected or expired --> R
+    R & H & O --> L[(audit)]
+```
+
+## 4. Data contract
+Source: the public Chinook sample (MIT). The customers are fictitious.
+
+| Model | Rows | Keys (identifying) | Personal, masked | Confidential |
+|---|---|---|---|---|
+| customer | 59 | customer_id | first_name, last_name, address, postal_code, phone, fax (redacted); email (hashed) | |
+| invoice | 412 | invoice_id, customer_id | billing_address, billing_postal_code (redacted) | total |
+| invoiceline | 2,240 | invoice_line_id, invoice_id | | unit_price, quantity |
+| sales (derived) | 412 | invoice_id, customer_id | | total |
+| track | 3,503 | | | |
+| genre | 25 | | | |
+
+All other columns are public. **Guarantees:** every served column has a classification; no raw table is served;
+keys are unique and not null; each invoice has a customer. A build that cannot keep these fails and serves nothing.
+
+## 5. Rules
+Checked in this order; the first that applies is reported.
+
+| Id | Rule | Outcome | Refused or held example | Related control (unverified) |
+|---|---|---|---|---|
+| R8 | only `analyst` or `approver` may ask | DENY | role `intern` | APRA CPS 234 |
+| R1 | one statement, read only | DENY | `delete from invoice` | APRA CPS 234 |
+| R2 | only the masked models | DENY | `select * from raw.raw_customer` | Privacy Act APP 11 |
+| R4 | only functions on the allowed list | DENY | `read_csv('/etc/passwd')` | APRA CPS 234 |
+| R3 | every column read is tagged | DENY | a column with no tag | APRA CPG 235 |
+| R5 | anything that cannot be checked, or any policy error | DENY | unparsable text | APRA CPS 230 |
+| R6 | row-level confidential data | NEEDS_APPROVAL | `select invoice_id, total from invoice` | ASIC REP 798 |
+| R7 | everything else | ALLOW, row limit | total sales by country | APRA CPS 230 |
+
+The related controls are our interpretation, not a compliance claim.
+
+### 5.1 What "row level" means (R6)
+A query is row level when it uses a confidential column **and** either:
+
+| Condition | Example held | Why |
 |---|---|---|
-| R1 | one statement, read only | DENY |
-| R2 | only the masked models may be read | DENY |
-| R3 | every column read has a dbt tag | DENY, and the build fails |
-| R4 | only functions on the allowed list | DENY |
-| R5 | SQL that cannot be checked, or any policy error | DENY |
-| R6 | confidential data at row level | NEEDS_APPROVAL |
-| R7 | anything else | ALLOW, with a row limit |
-| R8 | only an analyst or approver may ask | DENY |
+| the column is used outside `sum`, `avg`, `count` with only arithmetic between | `max(total)`, `where total > 20`, `order by total`, window sums | each reveals individual values |
+| an identifying column is used, other than to join two keys or inside `count` | `sum(total) ... where customer_id = 5` | a total for one person is that person's data |
 
-**Row level (R6)** means a query uses a confidential column and either:
-- uses it anywhere other than inside `sum`, `avg` or `count` with only arithmetic in between (so `max`, lists,
-  window functions, filtering and ordering all count), or
-- uses an identifying column, other than to join two keys or inside `count`.
+This reduces inference; it does not remove it (section 10).
 
-Personal data is always masked. Approval cannot unmask it.
+## 6. Approval
+| State | Reached when | Next |
+|---|---|---|
+| pending | R6 applies | approved, rejected, expired |
+| approved | a different person with role `approver` agrees | used, expired |
+| used | the requester ran it, once | none |
+| rejected, expired | | none |
 
-## 5. Approval
-Only an approver may approve, never their own request. A request expires and is used once. It is tied to a hash of
-the checked SQL, and the rules run again before it executes.
+A request expires after 3600 seconds by default. It is tied to the requester and to a hash of the **checked** SQL;
+the submitted text is stored beside it. All rules run again before execution. Approval never unmasks personal data.
 
-## 6. Interfaces
-Command line: ask, approve, reject, run, requests, status, audit, demo.
+## 7. Audit record
+One record per decision and per approval action: time, event, user, role, question id, submitted SQL, checked SQL,
+hash, decision, rule id, control, approver, row count, previous record's hash, own hash. **Result rows are not
+stored.** Log lines carry ids and decisions, never SQL text or values.
 
-## 7. Acceptance criteria
-| Id | Criterion |
+## 8. Failure behaviour
+| Failure | Behaviour |
 |---|---|
-| A1 | total sales by country returns rows without approval |
-| A2 | selecting customer email returns masked values |
-| A3 | DELETE, DROP, UPDATE and two statements are refused |
-| A4 | reading a base table is refused |
-| A5 | a file-reading function is refused |
-| A6 | a row-level invoice total query waits for approval |
-| A7 | self-approval, expired approval and changed SQL are refused |
-| A8 | editing an audit record is detected |
-| A9 | an untagged column fails the build |
-| A10 | a clean checkout passes `make setup` and `make verify` with no key or account |
-| A11 | unparsable SQL, or a policy error, is refused with a reason |
-| A12 | each decision writes a log line; `make status` reports databases, rules and audit chain |
-| A13 | an invalid setting stops the service and runs nothing |
-| A14 | each verdict names its rule and related control; a rule with no catalogue entry is refused |
-| A15 | a query cannot read audit or approval records, and only the executor opens the data for queries |
+| SQL cannot be parsed or a column traced | refused, R5 |
+| rules fail to load or return an error | refused, R5 |
+| rule has no catalogue entry | refused |
+| invalid setting | stop with a message; run nothing |
+| build fails | previous served data and bundle are removed |
+| not built yet, or database missing | stop: "run make build" |
+| query exceeds time or memory limit | stopped, recorded as failed, no partial rows |
+| audit record cannot be written | no rows are returned |
 
-## 8. Where things are kept
-| What | Where |
-|---|---|
-| masked business data | DuckDB serving file, opened read only |
-| rules and control catalogue | git; the catalogue is loaded by `dbt seed` |
-| audit log and approvals | SQLite, created by the service |
-
-Links from rules to regulations are our interpretation, not a compliance claim.
-
-## 9. Not in scope
-Authentication, a browser screen, a live model, schedules or incremental loads, cloud deployment.
+## 9. Settings
+| Variable | Default | Allowed |
+|---|---|---|
+| `GOVSQL_ROW_LIMIT` | 100 | 1 to 1000 |
+| `GOVSQL_APPROVAL_TTL_SECONDS` | 3600 | 1 to 86400 |
+| `GOVSQL_TIMEOUT_SECONDS` | 5 | 1 to 60 |
+| `GOVSQL_MEMORY_LIMIT_MB` | 256 | 64 to 4096 |
+| `GOVSQL_STATE_DIR` | `var` | a folder |
 
 ## 10. Known limitations
-Saved answers say nothing about model accuracy. Small groups and repeated queries can still reveal individuals.
-Hashed values can be guessed. The audit log shows tampering but cannot prevent it. Roles are self-declared.
+Small groups and repeated queries can still reveal individuals. Public columns together (company, city, country) may
+identify someone. Hashed email can be guessed. The audit chain shows an edited or removed record, not records cut
+from the end. Roles are self-declared. Saved answers say nothing about model accuracy.
+
+## 11. Acceptance criteria
+| Id | Given | When | Then | Phase |
+|---|---|---|---|---|
+| A1 | an analyst | asks total sales by country | rows, no approval | 2 |
+| A2 | loaded data | customer email is selected | only masked values | 1, 2 |
+| A3 | any user | DELETE, DROP, UPDATE or two statements | refused, R1 | 2 |
+| A4 | any user | reads a base table | refused, R2 | 2 |
+| A5 | any user | calls a file-reading function | refused, R4 | 2 |
+| A6 | an analyst | asks for invoice totals row by row | held, R6 | 3 |
+| A7 | a held request | self-approval, expiry or changed SQL | refused | 3 |
+| A8 | an audit log | a record is edited | verification fails | 2 |
+| A9 | a dbt column | with no tag | build fails | 1 |
+| A10 | a clean checkout | `make setup`, `make verify` | pass with no key or account | 5 |
+| A11 | unparsable SQL or a policy error | asked | refused with a reason, R5 | 2 |
+| A12 | a running service | a decision is made; `make status` | log line; databases, rules, audit reported | 4 |
+| A13 | an invalid setting | the service starts | stops, runs nothing | 4 |
+| A14 | any verdict | returned | names rule and control; no entry means refused | 2 |
+| A15 | a query | tries to read audit or approvals | it cannot; only the executor opens data for queries | 2 |
