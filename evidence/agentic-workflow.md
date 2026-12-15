@@ -88,3 +88,6 @@ written inside the build window but is informed by that attempt; the sample data
 - On the first Snowflake `dbt run` six mart models failed: Snowflake reports column names in upper case, the tags are lower
   case, and the masking macro called them untagged. The fix compares in lower case. A second trap: the shell set
   `DBT_PROFILE`, so dbt looked for the owner's own profile instead of this project's; the profile is now named explicitly.
+- The Snowflake rules test (written first) failed on `to_char`: Snowflake's date formatter was not in the function allowlist, so a
+  valid month question was refused. Added it, as `time_to_str` was added for DuckDB. Also: the shared env file sets `DBT_PROFILE`,
+  which made the test fixture's dbt run look for the owner's profile; the live run unsets the `DBT_*` variables.

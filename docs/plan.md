@@ -88,8 +88,8 @@ needs an account and a key, which the core path must never need (B13), and it co
 |---|---|---|---|
 | 6.1 | a `snowflake` dbt target (`dbt-snowflake`, key-pair login from the environment); the same models, tests and standards run on it | `dbt build --target snowflake` passes the same 110 data tests | **done** on branch `snowflake`: 7 seeds, 12 models, 110 tests pass (`evidence/snowflake.md`) |
 | 6.2 | masking done by Snowflake: a masking policy per `personal` tag, replacing the `masked_select` macro on this target | a role without the privilege sees `***` or the hash; the same contract test as DuckDB | partly: same masking macro with `sha2`; native masking policies not done |
-| 6.3 | a warehouse executor behind the same interface: read-only role, `STATEMENT_TIMEOUT_IN_SECONDS`, row limit, query tag | the executor tests pass against a Snowflake test schema | planned |
-| 6.4 | SQL dialect: the analysis parses as `snowflake`; the function allowlist is rechecked for Snowflake names | every `test_analysis` and `test_policy` case runs for both dialects | planned |
+| 6.3 | a warehouse executor behind the same interface: read-only role, `STATEMENT_TIMEOUT_IN_SECONDS`, row limit, query tag | the executor tests pass against a Snowflake test schema | **done** (executor, timeout, row limit, query tag); a read-only role is not (`evidence/snowflake.md`) |
+| 6.4 | SQL dialect: the analysis parses as `snowflake`; the function allowlist is rechecked for Snowflake names | every `test_analysis` and `test_policy` case runs for both dialects | **done**: parsed as Snowflake, logical names mapped to `GOVSQL_MARTS` after the decision |
 | 6.5 | row access policies replace the missing row-level control (D12) | a user sees only the rows their role allows | planned |
 | 6.6 | CI job that runs 6.1 to 6.4 only when Snowflake secrets are present (never on a fork or without them) | the default job still needs no secrets | planned |
 

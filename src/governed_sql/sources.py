@@ -32,13 +32,14 @@ class Declined(SourceError):
     """The model said the question cannot be answered by a read-only query. That is a refusal, not an error."""
 
 
-def build_prompt(views: dict[str, dict[str, dict[str, Any]]], question: str) -> list[dict[str, str]]:
+def build_prompt(views: dict[str, dict[str, dict[str, Any]]], question: str,
+                 dialect: str = "DuckDB") -> list[dict[str, str]]:
     lines = []
     for view, columns in sorted(views.items()):
         lines.append(f"table {view.split('.')[-1]}:")
         for name, meta in columns.items():
             lines.append(f"  - {name} ({meta.get('classification', '?')}): {meta.get('description', '')}")
-    return [{"role": "system", "content": SYSTEM + "\n\n" + "\n".join(lines)},
+    return [{"role": "system", "content": SYSTEM.replace("DuckDB", dialect) + "\n\n" + "\n".join(lines)},
             {"role": "user", "content": question}]
 
 
@@ -88,7 +89,7 @@ def _chat(base_url: str, model: str, key: str, timeout: int, messages: list[dict
 
 def provider_sql(settings: Settings, views: dict[str, dict[str, dict[str, Any]]], question: str) -> str:
     reply = _chat(settings.llm_base_url, settings.llm_model, settings.llm_api_key, settings.llm_timeout_seconds,
-                  build_prompt(views, question), "provider")
+                  build_prompt(views, question, settings.dialect_name), "provider")
     return extract_sql(reply)
 
 
@@ -118,7 +119,7 @@ def parse_review(text: str) -> Review:
 
 def review_sql(settings: Settings, views: dict[str, dict[str, dict[str, Any]]], question: str, sql: str) -> Review:
     """Ask the second model whether the SQL answers the question. It sees names and definitions, never data."""
-    messages = build_prompt(views, question)
+    messages = build_prompt(views, question, settings.dialect_name)
     messages[0] = {"role": "system", "content": REVIEW_SYSTEM + "\n\n" + messages[0]["content"].split("\n\n", 1)[1]}
     messages[1] = {"role": "user", "content": f"Question: {question}\n\nSQL:\n{sql}"}
     return parse_review(_chat(settings.review_base_url, settings.review_model, settings.review_api_key,

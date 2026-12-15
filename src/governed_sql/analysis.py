@@ -42,17 +42,17 @@ class Analysis:
     never_true: bool = False  # a filter that is false whatever the data holds, such as WHERE 1 = 0 (R10)
 
 
-def analyze(sql: str, views: Views) -> Analysis:
+def analyze(sql: str, views: Views, dialect: str = DIALECT) -> Analysis:
     try:
-        return _analyze(sql, views)
+        return _analyze(sql, views, dialect)
     except AnalysisError:
         raise
     except Exception as error:  # any parser failure, including recursion limits, is a refusal
         raise AnalysisError(f"SQL could not be analysed: {type(error).__name__}") from error
 
 
-def _analyze(sql: str, views: Views) -> Analysis:
-    trees = [t for t in sqlglot.parse(sql, dialect=DIALECT) if t is not None and not isinstance(t, exp.Semicolon)]
+def _analyze(sql: str, views: Views, dialect: str) -> Analysis:
+    trees = [t for t in sqlglot.parse(sql, dialect=dialect) if t is not None and not isinstance(t, exp.Semicolon)]
     if not trees:
         raise AnalysisError("No SQL statement")
 
@@ -72,7 +72,7 @@ def _analyze(sql: str, views: Views) -> Analysis:
         problem = f"not a readable model: {', '.join(unknown)}"
     else:
         try:
-            tree = _qualify(trees[0], views)
+            tree = _qualify(trees[0], views, dialect)
             references = list(_references(tree, views))
             columns = frozenset(name for _, name in references)
             sensitive = frozenset(
@@ -80,7 +80,7 @@ def _analyze(sql: str, views: Views) -> Analysis:
                 if views[name.rsplit(".", 1)[0]][name.rsplit(".", 1)[1]].get("classification") in SENSITIVE
             )
             functions |= set(_functions(tree))
-            checked = tree.sql(DIALECT, comments=False)
+            checked = tree.sql(dialect, comments=False)
         except Exception as error:
             columns, problem = frozenset(), f"columns could not be checked: {error}"
 
@@ -121,6 +121,12 @@ def _never_true(tree: exp.Expr) -> bool:
 
 
 def _tables(tree: exp.Expr) -> Iterator[str]:
+    for table in table_nodes(tree):
+        parts = [table.catalog, table.db or DEFAULT_SCHEMA, table.name]
+        yield ".".join(p for p in parts if p).lower()
+
+
+def table_nodes(tree: exp.Expr) -> Iterator[exp.Table]:
     """Every table the statement reads, except references proven to be CTE names."""
     cte_references = {
         id(node)
@@ -131,8 +137,7 @@ def _tables(tree: exp.Expr) -> Iterator[str]:
     for table in tree.find_all(exp.Table):
         if id(table) in cte_references or not isinstance(table.this, exp.Identifier):
             continue  # a table function has no identifier and is reported as a function
-        parts = [table.catalog, table.db or DEFAULT_SCHEMA, table.name]
-        yield ".".join(p for p in parts if p).lower()
+        yield table
 
 
 def _functions(tree: exp.Expr) -> Iterator[str]:
@@ -142,12 +147,12 @@ def _functions(tree: exp.Expr) -> Iterator[str]:
         yield (node.name if isinstance(node, exp.Anonymous) else node.sql_name()).lower()
 
 
-def _qualify(tree: exp.Expr, views: Views) -> exp.Expr:
+def _qualify(tree: exp.Expr, views: Views, dialect: str) -> exp.Expr:
     schema: dict[str, Any] = {}
     for view, names in views.items():
         db, table = view.split(".")
         schema.setdefault(db, {})[table] = {name: "unknown" for name in names}
-    return qualify(tree.copy(), schema=schema, dialect=DIALECT, db=DEFAULT_SCHEMA, identify=False)
+    return qualify(tree.copy(), schema=schema, dialect=dialect, db=DEFAULT_SCHEMA, identify=False)
 
 
 def _references(tree: exp.Expr, views: Views) -> Iterator[tuple[exp.Column, str]]:

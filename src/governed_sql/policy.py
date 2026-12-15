@@ -31,9 +31,10 @@ class Decision:
     sensitive: tuple[str, ...] = ()
 
 
-def decide(role: str, sql: str, views: Views, controls: Controls, rules: str | None = None) -> Decision:
+def decide(role: str, sql: str, views: Views, controls: Controls, rules: str | None = None,
+           dialect: str = "duckdb") -> Decision:
     try:
-        analysis = analyze(sql, views)
+        analysis = analyze(sql, views, dialect)
     except AnalysisError:
         return _decision("DENY", "R5", None, controls)
     try:

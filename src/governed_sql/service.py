@@ -58,7 +58,7 @@ class Service:
 
     def _ask(self, user: str, role: str, sql: str, question_id: str | None, reviewed_against: str | None) -> Answer:
         question_id = question_id or uuid.uuid4().hex[:12]
-        decision = decide(role, sql, self._views, self._controls)
+        decision = decide(role, sql, self._views, self._controls, dialect=self.settings.dialect)
         if decision.outcome == "ALLOW" and reviewed_against and self.settings.review_enabled:
             decision = self._review(decision, reviewed_against, sql, user, role)
         if decision.outcome != "ALLOW":
@@ -171,7 +171,7 @@ class Service:
         checked = str(request["checked_sql"])
         if hashlib.sha256(checked.encode("utf-8")).hexdigest() != request["sql_hash"]:
             raise self._refuse(request, user, role, "release", "The checked SQL has changed since it was approved")
-        again = decide(request["role"], checked, self._views, self._controls)
+        again = decide(request["role"], checked, self._views, self._controls, dialect=self.settings.dialect)
         if again.outcome == "DENY" or again.sql != checked:
             raise self._refuse(request, user, role, "release", "The rules no longer allow this SQL")
         if not self.store.transition(approval_id, "approved", "used", None):

@@ -1,2 +1,3 @@
-# Optional: only to run the dbt load on Snowflake (phase 6). The core path does not need it, a key or an account.
+# Optional: only for the Snowflake target (phase 6). The core path needs none of this, no key and no account.
 dbt-snowflake==1.11.6
+snowflake-connector-python>=3.12

@@ -173,3 +173,10 @@
 - **Why it is cheap later:** the models are plain dbt SQL with the standard layers; the rules and the approval flow do not
   touch the database; only masking, the executor and the SQL dialect change (`docs/standards.md` section 3).
 - **Raised by:** the owner.
+
+## D21. One rule set on logical names; the real schema only after the decision
+**Decision:** Snowflake SQL is parsed as Snowflake and checked against `marts.<table>`; the rename to `GOVSQL_MARTS` happens in the
+executor after the decision, behind a second check that refuses any table outside the marts.
+**Why:** the SQL text differs by warehouse (case, schema names, date functions), but the policy must not. Keeping the rules on
+logical names means one Cedar file and one test suite for both, and a mapping bug can only fail closed.
+**Cost:** the executor now parses SQL too. **Not done:** a read-only Snowflake role; the live tests run only on a server with a login.

@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = ROOT / ".env.local"
 PREFIX = "GOVSQL_"
 SOURCES = ("saved", "provider")
+WAREHOUSES = ("duckdb", "snowflake")
+# Read from the environment only, never from a file in this repository.
+SNOWFLAKE_NAMES = ("SNOWFLAKE_ACCOUNT", "SNOWFLAKE_USER_SVC", "SNOWFLAKE_ROLE", "SNOWFLAKE_WAREHOUSE",
+                   "SNOWFLAKE_DATABASE", "SNOWFLAKE_PRIVATE_KEY_PATH")
 LINE = re.compile(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
 
 
@@ -35,6 +39,15 @@ class Settings:
     review_model: str = ""
     review_api_key: str = field(default="", repr=False)
     review_timeout_seconds: int = 20
+    warehouse: str = "duckdb"  # where the marts are read: the local file, or Snowflake (phase 6)
+
+    @property
+    def dialect(self) -> str:
+        return "snowflake" if self.warehouse == "snowflake" else "duckdb"
+
+    @property
+    def dialect_name(self) -> str:
+        return "Snowflake" if self.warehouse == "snowflake" else "DuckDB"
 
     @property
     def review_enabled(self) -> bool:
@@ -114,6 +127,14 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | None = 
         if not review_model:
             raise ConfigError("GOVSQL_REVIEW_MODEL is required when a reviewer is set")
 
+    warehouse = merged.get("GOVSQL_WAREHOUSE", "duckdb")
+    if warehouse not in WAREHOUSES:
+        raise ConfigError(f"GOVSQL_WAREHOUSE must be one of {', '.join(WAREHOUSES)}")
+    if warehouse == "snowflake":
+        missing = [name for name in SNOWFLAKE_NAMES if not env.get(name)]
+        if missing:
+            raise ConfigError(f"GOVSQL_WAREHOUSE=snowflake needs these variables: {', '.join(missing)}")
+
     return Settings(
         state_dir=Path(merged.get("GOVSQL_STATE_DIR") or ROOT / "var").resolve(),
         row_limit=number("GOVSQL_ROW_LIMIT", 100, 1, 1000),
@@ -129,4 +150,5 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | None = 
         review_model=review_model,
         review_api_key=merged.get("GOVSQL_REVIEW_API_KEY", ""),
         review_timeout_seconds=number("GOVSQL_REVIEW_TIMEOUT_SECONDS", 20, 1, 120),
+        warehouse=warehouse,
     )
