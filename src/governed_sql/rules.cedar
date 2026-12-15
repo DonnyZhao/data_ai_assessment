@@ -26,14 +26,16 @@ forbid (principal, action == Action::"run", resource)
 when { context.unreadable_tables > 0 };
 
 // The allowed functions, by the names the analysis reports. Anything else is refused.
-// Differences from the usual SQL names: date_trunc is timestamp_trunc, string_agg is group_concat.
+// Differences from the usual SQL names: date_trunc is timestamp_trunc, string_agg is group_concat,
+// strftime is time_to_str. date_part, strftime and day were added after a live model's date question was refused.
 @id("R4")
 forbid (principal, action == Action::"run", resource)
 when {
   !([
     "sum", "avg", "count", "min", "max", "round", "abs", "floor", "ceil", "coalesce", "nullif", "if", "case",
     "cast", "try_cast", "lower", "upper", "trim", "length", "substring", "concat", "extract", "year", "month",
-    "timestamp_trunc", "current_date", "row_number", "rank", "dense_rank", "array_agg", "group_concat", "exists"
+    "timestamp_trunc", "current_date", "row_number", "rank", "dense_rank", "array_agg", "group_concat", "exists",
+    "date_part", "time_to_str", "day"
   ].containsAll(context.functions))
 };
 

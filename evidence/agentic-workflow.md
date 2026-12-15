@@ -48,3 +48,8 @@ written inside the build window but is informed by that attempt; the sample data
 - A metadata test removed the first `business_owner: Product Management`, which belongs to `dim_track`, while the test
   expected the error for `dim_genre`. The rule was right and the test's guess was wrong; the test now expects the rule's
   message without naming which of the two models was hit.
+- The first prompt told the model to avoid confidential columns. For "total sales by country" it answered with an invoice
+  count instead, a wrong answer that was allowed. The prompt now lets the model use any column and leaves the decision to
+  the rules, so the question is held for a person. Found only by trying a live model.
+- The function list for R4 had no `strftime` or `date_part`, so a plain "invoices per month" question was refused.
+  Three date functions were added with a test. The list was the agent's proposal and the owner has not confirmed it.

@@ -12,6 +12,7 @@ from governed_sql import executor
 from governed_sql.config import Settings
 from governed_sql.executor import ExecutionError
 from governed_sql.policy import Decision, decide
+from governed_sql.sources import provider_sql, saved_sql
 from governed_sql.store import Store
 
 
@@ -56,6 +57,12 @@ class Service:
             return self._answer(question_id, decision, outcome="FAILED", reason=str(error))
         self._record(user, role, question_id, sql, decision, "ALLOW", len(result.rows))
         return self._answer(question_id, decision, result)
+
+    def question(self, user: str, role: str, text: str) -> Answer:
+        """A question in words: the configured source writes the SQL, then `ask` treats it like any other SQL."""
+        sql = provider_sql(self.settings, self._views, text) if self.settings.sql_source == "provider" \
+            else saved_sql(text)
+        return self.ask(user, role, sql)
 
     def _record(self, user: str, role: str, question_id: str, submitted: str, decision: Decision, outcome: str,
                 row_count: int | None = None) -> None:

@@ -70,3 +70,10 @@ def test_verify_audit_reports_a_good_and_a_broken_chain(settings: Settings, caps
 def test_a_missing_load_says_what_to_run(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["demo"], settings=Settings(state_dir=tmp_path)) == 2
     assert "python -m governed_sql.pipeline" in capsys.readouterr().err
+
+
+def test_a_question_in_words_uses_the_saved_source_without_a_key(settings: Settings, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["question", "How many customers do we have in each country?"], settings=settings) == 0
+    assert "USA" in capsys.readouterr().out
+    assert cli.main(["question", "Something nobody saved"], settings=settings) == 2
+    assert "no saved answer" in capsys.readouterr().err

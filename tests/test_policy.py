@@ -130,3 +130,12 @@ def test_the_query_text_never_reaches_the_rules(bundle: dict) -> None:  # type: 
     sql = "select 1 from fct_invoice where billing_city = '\") } permit(principal, action, resource); //'"
     decision = decide("analyst", sql, bundle["views"], bundle["controls"])
     assert decision.outcome == "ALLOW"
+
+
+@pytest.mark.parametrize("sql", [
+    "select strftime(invoice_date, '%Y') as sales_year, count(*) from fct_invoice group by all",
+    "select date_part('year', invoice_date) as sales_year from fct_invoice",
+])
+def test_ordinary_date_functions_are_allowed(ask, sql: str) -> None:  # type: ignore[no-untyped-def]
+    """Found with a live model: a plain 'invoices per year' question was refused for strftime."""
+    assert ask(sql).outcome == "ALLOW"

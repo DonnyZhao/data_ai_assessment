@@ -1,4 +1,4 @@
-"""Command line: `python -m governed_sql.cli demo | ask <id> | sql "<SQL>" | list | verify-audit`.
+"""Command line: `python -m governed_sql.cli demo | ask <id> | question "<words>" | sql "<SQL>" | list | verify-audit`.
 
 Every command goes through `Service.ask`, so the command line has no way round the rules.
 Exit codes: 0 answered, 1 refused or held, 2 could not run.
@@ -10,6 +10,7 @@ from pathlib import Path
 
 from governed_sql.config import ROOT, ConfigError, Settings, load_settings
 from governed_sql.service import Answer, Service, ServiceError
+from governed_sql.sources import SourceError
 from governed_sql.store import AuditError, Store
 
 QUESTIONS = ROOT / "examples" / "questions.json"
@@ -35,8 +36,8 @@ def _show(answer: Answer) -> int:
 
 def main(argv: list[str] | None = None, settings: Settings | None = None) -> int:
     parser = argparse.ArgumentParser(prog="governed_sql")
-    parser.add_argument("command", choices=["demo", "ask", "sql", "list", "verify-audit"])
-    parser.add_argument("value", nargs="?", help="a saved question id (ask) or SQL text (sql)")
+    parser.add_argument("command", choices=["demo", "ask", "question", "sql", "list", "verify-audit"])
+    parser.add_argument("value", nargs="?", help="a saved id (ask), words (question) or SQL text (sql)")
     parser.add_argument("--role", default="analyst")
     parser.add_argument("--user", default="cli")
     args = parser.parse_args(argv)
@@ -71,8 +72,10 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
                 return 2
             q = saved[args.value]
             return _show(service.ask(args.user, q["role"], q["sql"], q["id"]))
+        if args.command == "question":
+            return _show(service.question(args.user, args.role, args.value))
         return _show(service.ask(args.user, args.role, args.value))
-    except (ConfigError, ServiceError, AuditError) as error:
+    except (ConfigError, ServiceError, AuditError, SourceError) as error:
         print(str(error), file=sys.stderr)
         return 2
 
