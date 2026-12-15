@@ -31,7 +31,9 @@ No bank, customer or staff data is used. Customers stand in for customers, invoi
 | Path | Holds |
 |---|---|
 | `seeds/raw_*.csv` | sample data, exported once by `scripts/export_seeds.py` |
-| `seeds/policy_controls.csv` | each rule with its outcome, reason and related control |
+| `seeds/ai_policy_reference.csv` | six controls exported from the owner's catalogue |
+| `seeds/policy_controls.csv` | each rule with its outcome, reason and control id |
+| `seeds/schema.yml` | a rule naming a missing control fails the build |
 | `models/masked/schema.yml` | **column tags: the policy source** |
 | `models/masked/*.sql` | one view per table |
 | `macros/masked_select.sql` | masks from the tags; fails on an untagged column |
@@ -43,7 +45,7 @@ a column that identifies a customer or sale. **Changing a tag changes who can se
 
 ## Limits
 A one-off load of a static sample: no schedule or incremental load. The links from rules to regulations in
-`policy_controls.csv` are our interpretation and are marked `unverified`.
+`policy_controls.csv` are our interpretation; see `docs/policy-reference.md` for how well each fits.
 
 A derived model such as `sales` must be tagged by hand. The build checks every column has a tag, not that the tag
 matches its source.

@@ -75,7 +75,7 @@ Checked in this order; the first that applies is reported.
 
 | Id | Rule | Outcome | Refused or held example | Related control (unverified) |
 |---|---|---|---|---|
-| R8 | only `analyst` or `approver` may ask | DENY | role `intern` | APRA CPS 234 |
+| R8 | only `analyst` or `approver` may ask | DENY | role `intern` | APRA CPG 235 |
 | R1 | one statement, read only | DENY | `delete from invoice` | APRA CPS 234 |
 | R2 | only the masked models | DENY | `select * from raw.raw_customer` | Privacy Act APP 11 |
 | R4 | only functions on the allowed list | DENY | `read_csv('/etc/passwd')` | APRA CPS 234 |
@@ -108,7 +108,8 @@ The controls that rules refer to come from the owner's AI governance catalogue (
 | run time | no connection to Postgres or EC2; the repository holds no credential |
 | link to rules | `policy_controls.csv` names each control by id; a missing id fails the build |
 
-**State:** not exported yet. Today `policy_controls.csv` holds our own short topics, marked `unverified`.
+**State:** six controls exported; each rule names one. Fit and source links are unverified
+(`policy-reference.md`).
 
 ## 6. Approval
 | State | Reached when | Next |

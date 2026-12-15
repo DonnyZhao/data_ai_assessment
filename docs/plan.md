@@ -4,7 +4,7 @@
 |---|---|
 | Version | 2.0 |
 | Window | first commit 16:29, final commit by 19:29 (2026-12-15) |
-| Now | phase 1 awaiting the owner's review |
+| Now | phase 1 built, all 8 steps; awaiting the owner's acceptance |
 
 ## Phases
 ```mermaid
@@ -35,11 +35,11 @@ Each step has its own files, command and check.
 | 1.1 | load sample and policy data | `dbt/seeds/` | `dbt seed` | 7 seeds load | review |
 | 1.2 | mask by column tag | `models/masked/schema.yml`, `macros/masked_select.sql` | `dbt run` | 6 views build | review |
 | 1.3 | derived `sales` model | `models/masked/sales.sql` | `dbt run -s sales` | 412 rows | review |
-| 1.4 | data tests | `schema.yml`, `dbt/tests/` | `dbt test` | 16 pass | review |
+| 1.4 | data tests | `schema.yml`, `dbt/tests/` | `dbt test` | 22 pass | review |
 | 1.5 | rule and control catalogue | `seeds/policy_controls.csv` | `dbt seed -s policy_controls` | 8 rules | review |
-| 1.6 | **one-off:** export the AI policy reference | `scripts/export_policy_reference.sh`, `seeds/ai_policy_reference.csv` | see below | owner reads CSV and `docs/policy-reference.md` | review, CSV not committed |
+| 1.6 | **one-off:** export the AI policy reference | `scripts/export_policy_reference.sh`, `seeds/ai_policy_reference.csv` | see below | owner reads CSV and `docs/policy-reference.md` | review |
 | 1.7 | publish masked-only data and policy bundle | `src/governed_sql/pipeline.py` | `python -m governed_sql.pipeline` | no raw table served | review |
-| 1.8 | rules name controls by id; a missing id fails the build (A16) | `policy_controls.csv`, `pipeline.py` | `./verify.sh` | | to do, after 1.6 |
+| 1.8 | rules name controls by id; a missing id fails the build (A16) | `policy_controls.csv`, `seeds/schema.yml`, `pipeline.py` | `./verify.sh` | an unknown control fails the load | review |
 
 Run `dbt` commands from the `dbt/` folder with the virtualenv active; `dbt seed` comes first. They write the build
 database only. **Queries see changes after `python -m governed_sql.pipeline`**, run from the root, which does 1.1 to 1.7.

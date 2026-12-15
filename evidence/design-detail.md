@@ -66,6 +66,7 @@ sequenceDiagram
 | A11 | R5 | analysis, policy | | planned |
 | A12, A13 | | service, settings | | planned |
 | A14 | all | catalogue, service | | catalogue loaded; check planned |
+| A16 | all | dbt relationship test on the seeds | `test_data.py` | passes |
 | A15 | R2 | executor, records | `test_data.py` (no raw tables) | partly |
 
 ## 5. Ownership and change control (proposed)
