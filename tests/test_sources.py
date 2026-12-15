@@ -117,12 +117,12 @@ def test_a_model_that_cannot_answer_read_only_is_a_recorded_refusal(provider: Se
     import sqlite3  # noqa: PLC0415
 
     reply["content"] = text
-    answer = Service(provider).question("ana", "analyst", "Make all the invoices disappear")
+    answer = Service(provider).question("ana", "analyst", "Make every invoice total zero")
     assert (answer.outcome, answer.rule_id) == ("DENY", "SOURCE") and answer.rows is None
     assert "read-only" in answer.reason or "cannot" in answer.reason.lower()
     row = sqlite3.connect(provider.records_db).execute(
         "select decision, rule_id, submitted_sql from audit order by id desc").fetchone()
-    assert row[:2] == ("DENY", "SOURCE") and "Make all the invoices disappear" in row[2]
+    assert row[:2] == ("DENY", "SOURCE") and "Make every invoice total zero" in row[2]
 
 
 def test_the_prompt_tells_the_model_how_to_decline(provider: Settings) -> None:

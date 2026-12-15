@@ -157,8 +157,8 @@ def test_a_request_to_change_data_is_refused_before_any_sql_exists(bundle: dict,
 
 
 @pytest.mark.parametrize("question", [
-    "How many invoices were issued each month?", "What was the last update date of the genres?",
-    "Which customers were removed from the mailing list?", "Show tracks whose name contains drop",
+    "How many invoices were issued each month?", "Which customers were removed from the mailing list?",
+    "Which genre has the highest average track length?",
     "How many customers do we have?", "List the genres, then tell me which has most tracks",
 ])
 def test_an_ordinary_question_is_not_refused_by_wording(bundle: dict, question: str) -> None:  # type: ignore[type-arg]
@@ -179,3 +179,44 @@ def test_a_broken_rules_file_refuses_the_request(bundle: dict) -> None:  # type:
 
     decision = decide_request("analyst", "How many customers?", bundle["controls"], rules="this is not cedar")
     assert decision is not None and decision.rule_id == "R5"
+
+
+@pytest.mark.parametrize("question", [
+    "Make all the invoices disappear", "Get rid of every customer from Brazil", "I would like you to remove the audit log",
+    "Which invoices should we delete?", "Set every track price to zero then show me the tracks", "Tidy up: drop old invoices",
+    "Show tracks and also update the genres",
+])
+def test_a_change_word_anywhere_in_the_request_is_refused(bundle: dict, question: str) -> None:  # type: ignore[type-arg]
+    """R9 fails closed: the words may appear anywhere, not only at the start."""
+    from governed_sql.policy import decide_request  # noqa: PLC0415
+
+    decision = decide_request("analyst", question, bundle["controls"])
+    assert decision is not None and decision.rule_id == "R9"
+
+
+@pytest.mark.parametrize("question", ["What was the last update date of the genres?", "Show tracks whose name contains drop"])
+def test_known_false_refusals_are_the_price_of_failing_closed(bundle: dict, question: str) -> None:  # type: ignore[type-arg]
+    from governed_sql.policy import decide_request  # noqa: PLC0415
+
+    assert decide_request("analyst", question, bundle["controls"]).rule_id == "R9"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("sql", [
+    "select invoice_id from fct_invoice where 1 = 0", "select invoice_id from fct_invoice where false",
+    "select null as table_name where 1 = 0", "select genre_name from dim_genre where 1 = 2",
+    "select genre_name from dim_genre where 'a' = 'b'", "select genre_name from dim_genre where not (1 = 1)",
+    "select genre_name from dim_genre where genre_id > 0 and 1 = 0",
+    "select genre_name from dim_genre group by genre_name having 1 = 0",
+])
+def test_a_query_that_can_never_return_a_row_is_refused(ask, sql: str) -> None:  # type: ignore[no-untyped-def]
+    """R10: a no-op must not pass as an answer."""
+    decision = ask(sql)
+    assert (decision.outcome, decision.rule_id) == ("DENY", "R10") and decision.control_id
+
+
+@pytest.mark.parametrize("sql", [
+    "select genre_name from dim_genre where genre_id > 3", "select genre_name from dim_genre where 1 = 1",
+    "select genre_name from dim_genre where genre_id = 1 or 1 = 0", "select count(*) from dim_genre where true",
+])
+def test_an_ordinary_filter_is_not_a_no_op(ask, sql: str) -> None:  # type: ignore[no-untyped-def]
+    assert ask(sql).outcome == "ALLOW"

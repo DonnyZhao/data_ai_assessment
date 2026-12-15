@@ -147,3 +147,11 @@
 - **Alternatives:** a model classifies intent (the thing we are guarding against); no check on words (what failed).
 - **Consequence:** a word list is not complete and refuses some harmless questions that start with those words.
 - **Raised by:** the owner.
+
+## D18. R9 looks anywhere in the request, and R10 refuses a query that can never return a row
+- **Context:** after D17 the owner said a denied request must not reach the model, and must not produce a harmless-looking
+  SELECT. "Make the invoices disappear" got past a start-of-sentence check, and the model answered with `WHERE 1 = 0`.
+- **Decision:** R9 now matches a change word anywhere (fails closed, with false refusals documented). R10 refuses any
+  filter that is constant false, found by folding simple constants in the parsed query.
+- **Alternatives:** leave it to the model (failed); a model judges intent (the thing under guard).
+- **Consequence:** more false refusals; constant folding handles only simple cases, so a disguised no-op can still pass.

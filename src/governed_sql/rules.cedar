@@ -8,10 +8,11 @@
 //   context.untagged_columns   columns read that have no valid classification
 //   context.checkable          false when the query could not be fully checked
 //   context.sensitive          confidential or personal columns the query touches
+//   context.never_true         true when a filter can never be true, such as WHERE 1 = 0
 //   context.asks_to_change_data  true when the request itself, in words, asks to delete, update or add data
 //
 // A refusal is a `forbid` on the action "run". Each carries @id, the rule id in the catalogue.
-// Several may match; the service reports the first in the order R8, R9, R1, R2, R4, R3, R5 (spec section 5).
+// Several may match; the service reports the first in the order R8, R9, R1, R2, R4, R3, R5, R10 (spec section 5).
 // A hold is a `forbid` on "run_without_approval". Everything else falls through to R7.
 
 @id("R8")
@@ -51,6 +52,10 @@ when { context.untagged_columns > 0 };
 @id("R5")
 forbid (principal, action == Action::"run", resource)
 when { !context.checkable };
+
+@id("R10")
+forbid (principal, action == Action::"run", resource)
+when { context.never_true };
 
 @id("R6")
 forbid (principal, action == Action::"run_without_approval", resource)

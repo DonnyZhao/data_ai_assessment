@@ -158,19 +158,20 @@ Checked in this order; the first that applies is reported.
 | Id | Rule | Outcome | Refused or held example | Related control (unverified) |
 |---|---|---|---|---|
 | R8 | only `analyst` or `approver` may ask | DENY | role `intern` | APRA CPG 235 |
-| R9 | a request in words that opens with an order to change data (delete, remove, update, insert, drop...) | DENY | "Remove all invoices", refused before any model is asked | APRA CPS 234 |
+| R9 | a request in words that contains an order to change data (delete, remove, update, set, drop, disappear...) | DENY | "Remove all invoices", refused before any model is asked | APRA CPS 234 |
 | R1 | one statement, read only | DENY | `delete from invoice` | APRA CPS 234 |
 | R2 | only the marts models | DENY | `select * from raw.raw_customer` | Privacy Act APP 11 |
 | R4 | only functions on the allowed list (in `rules.cedar`, by the names the analysis reports) | DENY | `read_csv('/etc/passwd')` | APRA CPS 234 |
 | R3 | every column read is tagged | DENY | a column with no tag | APRA CPG 235 |
+| R10 | a filter that can never be true (`where 1 = 0`): a no-op must not pass as an answer | DENY | `select id from fct_invoice where 1 = 0` | APRA CPS 230 |
 | R5 | anything that cannot be checked, or any policy error | DENY | unparsable text | APRA CPS 230 |
 | R6 | any use of a confidential or personal column | NEEDS_APPROVAL | `select sum(total_amount) from fct_invoice` | ASIC REP 798 |
 | R7 | everything else | ALLOW, row limit | customers per country | APRA CPS 230 |
 
 R9 reads the **request**, not the SQL, so a model cannot get round it by writing a harmless-looking query. It is a fixed
-list of words in `analysis.py`, not a model's opinion, and it only sees the start of the request ("Please delete...",
-"Can you update..."). A request worded another way still meets R1 and the read-only executor, which cannot write. Some
-ordinary questions that open with such a word are refused (a false refusal); the user rewords them.
+list of words in `analysis.py`, not a model's opinion, and the words may appear anywhere in the request. It fails
+closed: some ordinary questions that use such a word ("the last update date") are refused and the user rewords them.
+A request worded another way still meets R1 and the read-only executor, which cannot write.
 
 The related controls are our interpretation, not a compliance claim.
 
@@ -298,4 +299,5 @@ from the end. There is no row access control: every allowed caller sees all rows
 | A17 | an AI-written query that is not suspected | asked | rows with no human step | 2 |
 | A18 | a stub provider returns hostile SQL | asked | refused or held like any other SQL | 2 |
 | A20 | a request in words that orders a change to data | asked through `question` | refused R9 before any model is called, and recorded | 2 |
+| A21 | a model writes a query that can never return a row | asked | refused R10, not shown as an answer | 2 |
 | A19 | `provider` is chosen with no endpoint, or the provider fails | asked | refused with a clear message, no fallback | 2 |

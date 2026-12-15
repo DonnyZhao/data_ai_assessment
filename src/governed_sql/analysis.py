@@ -3,8 +3,9 @@
 Fail closed: `sql`, the only text that may be run, is set only when everything in it could be checked.
 It is regenerated from the checked syntax tree, so DuckDB never parses the caller's own text.
 """
+import operator
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -38,6 +39,7 @@ class Analysis:
     sensitive: frozenset[str]  # the columns touched that are confidential or personal (R6)
     problem: str | None  # why the SQL could not be checked
     sql: str | None
+    never_true: bool = False  # a filter that is false whatever the data holds, such as WHERE 1 = 0 (R10)
 
 
 def analyze(sql: str, views: Views) -> Analysis:
@@ -82,7 +84,40 @@ def _analyze(sql: str, views: Views) -> Analysis:
         except Exception as error:
             columns, problem = frozenset(), f"columns could not be checked: {error}"
 
-    return Analysis(len(trees), read_only, tables, frozenset(functions), columns, sensitive, problem, checked)
+    return Analysis(len(trees), read_only, tables, frozenset(functions), columns, sensitive, problem, checked,
+                    any(_never_true(t) for t in trees))
+
+
+def _constant(node: exp.Expr) -> bool | None:
+    """True or False when a condition is fixed whatever the data holds, otherwise None. Only simple cases."""
+    if isinstance(node, exp.Paren):
+        return _constant(node.this)
+    if isinstance(node, exp.Boolean):
+        return bool(node.this)
+    if isinstance(node, exp.Not):
+        inner = _constant(node.this)
+        return None if inner is None else not inner
+    if isinstance(node, (exp.And, exp.Or)):
+        left, right = _constant(node.left), _constant(node.right)
+        if isinstance(node, exp.And):
+            return False if left is False or right is False else (True if left and right else None)
+        return True if left is True or right is True else (False if left is False and right is False else None)
+    compare: dict[type[exp.Expr], Callable[[Any, Any], bool]] = {
+        exp.EQ: operator.eq, exp.NEQ: operator.ne, exp.LT: operator.lt, exp.GT: operator.gt,
+        exp.LTE: operator.le, exp.GTE: operator.ge}
+    if isinstance(node, exp.Binary) and type(node) in compare:
+        left_node, right_node = node.left, node.right
+        if isinstance(left_node, exp.Literal) and isinstance(right_node, exp.Literal):
+            if left_node.is_string != right_node.is_string:
+                return None
+            if left_node.is_string:
+                return compare[type(node)](left_node.this, right_node.this)
+            return compare[type(node)](float(left_node.this), float(right_node.this))
+    return None
+
+
+def _never_true(tree: exp.Expr) -> bool:
+    return any(_constant(node.this) is False for node in tree.find_all(exp.Where, exp.Having))
 
 
 def _tables(tree: exp.Expr) -> Iterator[str]:
@@ -160,16 +195,15 @@ def _require_output_alias(column: exp.Column) -> None:
 
 
 CHANGE_WORDS = ("delete|remove|drop|truncate|update|insert|alter|erase|wipe|overwrite|modify|purge|destroy|rename|"
-                "grant|revoke|create")
-_LEAD_IN = ("(?:please|kindly|now|then|can you|could you|would you|will you|i want to|i would like to|i need to|"
-            "go ahead and)")
-_CHANGE_REQUEST = re.compile(rf"^\s*(?:{_LEAD_IN}[\s,]+)*(?:{CHANGE_WORDS})\b", re.IGNORECASE)
+                "grant|revoke|create|set|disappear|get rid of|clear out")
+_CHANGE_REQUEST = re.compile(rf"\b(?:{CHANGE_WORDS})\b", re.IGNORECASE)
 
 
 def asks_to_change_data(question: str) -> bool:
-    """True when the request itself opens with an order to change data, such as "remove all invoices".
+    """True when the request contains a word that orders a change to data, such as "remove all invoices".
 
-    A fixed, readable test on the words, not a model's opinion. It is a first line only: a request worded another way
-    still reaches rule R1, which refuses any SQL that is not one read-only query, and the executor, which cannot write.
+    A fixed, readable test on the words, not a model's opinion. It fails closed, so it also refuses some harmless
+    questions that use these words. A request worded another way still reaches rule R1, which refuses any SQL that
+    is not one read-only query, and the executor, which cannot write.
     """
-    return bool(_CHANGE_REQUEST.match(question))
+    return bool(_CHANGE_REQUEST.search(question))
