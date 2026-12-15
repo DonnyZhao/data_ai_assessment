@@ -1,0 +1,8 @@
+# dbt packages, installed once at setup by `dbt deps` (like pip install). Versions follow the owner's dbt-demo project.
+# Not installed here, but the production next steps: elementary (observability), audit_helper (compare relations),
+# dbt_project_evaluator (checks the project against dbt best practice).
+packages:
+  - package: dbt-labs/dbt_utils
+    version: [">=1.0.0", "<2.0.0"]
+  - package: metaplane/dbt_expectations   # the maintained fork; calogica/dbt_expectations is deprecated
+    version: [">=0.10.10", "<0.11.0"]

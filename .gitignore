@@ -18,3 +18,4 @@ dbt_packages/
 .env.dev
 .env.*
 !.env.example
+dbt/dbt_packages/

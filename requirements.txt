@@ -1,5 +1,6 @@
 dbt-core==1.12.8
 dbt-duckdb==1.12.0
+# dbt packages (dbt_utils, dbt_expectations) are not pip packages: see dbt/packages.yml, installed by `dbt deps`
 duckdb==2.0.1
 sqlglot==30.40.0
 cedarpy==4.12.2
