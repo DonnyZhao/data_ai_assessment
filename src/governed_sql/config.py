@@ -1,10 +1,18 @@
-"""Settings from the environment. An invalid value stops the service before anything runs (A13)."""
+"""Settings, first match wins: the environment, then .env.local, then the defaults.
+
+An invalid value stops the service before anything runs (A13). Messages never repeat a value.
+"""
 import os
+import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+ENV_FILE = ROOT / ".env.local"
+PREFIX = "GOVSQL_"
+SOURCES = ("saved", "provider")
+LINE = re.compile(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
 
 
 class ConfigError(Exception):
@@ -18,6 +26,11 @@ class Settings:
     approval_ttl_seconds: int = 3600
     timeout_seconds: int = 5
     memory_limit_mb: int = 256
+    sql_source: str = "saved"
+    llm_base_url: str = ""
+    llm_model: str = ""
+    llm_api_key: str = field(default="", repr=False)
+    llm_timeout_seconds: int = 20
 
     @property
     def build_db(self) -> Path:
@@ -40,19 +53,59 @@ class Settings:
         return self.state_dir / "service.log"
 
 
-def load_settings(env: Mapping[str, str] | None = None) -> Settings:
+def read_env_file(path: Path) -> dict[str, str]:
+    """Only GOVSQL_ names are kept. A key in a file other users can read is refused."""
+    if not path.is_file():
+        return {}
+    values: dict[str, str] = {}
+    for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = LINE.match(line)
+        if not match:
+            raise ConfigError(f"{path.name} line {number} is not NAME=value")
+        name, value = match.group(1), match.group(2).strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        if name.startswith(PREFIX):
+            values[name] = value
+    if values.get(f"{PREFIX}LLM_API_KEY") and path.stat().st_mode & 0o077:
+        raise ConfigError(f"{path.name} holds a key and other users can read it: run chmod 600 {path.name}")
+    return values
+
+
+def load_settings(env: Mapping[str, str] | None = None, env_file: Path | None = None) -> Settings:
     env = os.environ if env is None else env
+    merged = {**read_env_file(ENV_FILE if env_file is None else env_file),
+              **{k: v for k, v in env.items() if k.startswith(PREFIX)}}
 
     def number(name: str, default: int, low: int, high: int) -> int:
-        raw = env.get(name, str(default))
+        raw = merged.get(name, str(default))
         if not raw.isdigit() or not low <= int(raw) <= high:
-            raise ConfigError(f"{name} must be a whole number from {low} to {high}, not {raw!r}")
+            raise ConfigError(f"{name} must be a whole number from {low} to {high}")
         return int(raw)
 
+    source = merged.get("GOVSQL_SQL_SOURCE", "saved")
+    if source not in SOURCES:
+        raise ConfigError(f"GOVSQL_SQL_SOURCE must be one of {', '.join(SOURCES)}")
+    base_url = merged.get("GOVSQL_LLM_BASE_URL", "")
+    model = merged.get("GOVSQL_LLM_MODEL", "")
+    if source == "provider":
+        if not base_url.startswith(("http://", "https://")):
+            raise ConfigError("GOVSQL_LLM_BASE_URL must be an http or https address when the source is provider")
+        if not model:
+            raise ConfigError("GOVSQL_LLM_MODEL is required when the source is provider")
+
     return Settings(
-        state_dir=Path(env.get("GOVSQL_STATE_DIR") or ROOT / "var").resolve(),
+        state_dir=Path(merged.get("GOVSQL_STATE_DIR") or ROOT / "var").resolve(),
         row_limit=number("GOVSQL_ROW_LIMIT", 100, 1, 1000),
         approval_ttl_seconds=number("GOVSQL_APPROVAL_TTL_SECONDS", 3600, 1, 86400),
         timeout_seconds=number("GOVSQL_TIMEOUT_SECONDS", 5, 1, 60),
         memory_limit_mb=number("GOVSQL_MEMORY_LIMIT_MB", 256, 64, 4096),
+        sql_source=source,
+        llm_base_url=base_url,
+        llm_model=model,
+        llm_api_key=merged.get("GOVSQL_LLM_API_KEY", ""),
+        llm_timeout_seconds=number("GOVSQL_LLM_TIMEOUT_SECONDS", 20, 1, 120),
     )
