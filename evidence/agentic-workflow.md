@@ -17,3 +17,5 @@ written inside the build window but is informed by that attempt; the sample data
 
 ## Corrections during the build
 - `make setup` failed on the first run: it used the system `python3` (too old for the pinned packages). The Makefile now prefers 3.12 and checks the version.
+- The agent planned to leave the README until the last phase and ran on without a review stop. The owner asked why and for room to review. READMEs are now written with each phase, and each phase ends with a stop.
+- Documents carried into this repository had been compressed and lost traceability, change control and limitations. The owner said, for the third time, that they are what a bank reviewer assesses. Spec, plan, design detail and decisions were rewritten before any further code.
