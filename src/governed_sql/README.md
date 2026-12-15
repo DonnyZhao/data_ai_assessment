@@ -1,0 +1,13 @@
+# Code
+
+| Module | Job | State |
+|---|---|---|
+| `config.py` | settings from the environment; an invalid value stops the service | built, not yet tested |
+| `pipeline.py` | run dbt, publish the masked-only database and the policy bundle | built |
+| `analysis.py` | turn SQL into facts: what it reads and does | planned |
+| `rules.cedar`, `policy.py` | allow, refuse or ask, with a rule id | planned |
+| `executor.py` | run checked SQL read only, with limits | planned |
+| `store.py` | audit chain and approvals in SQLite | planned |
+| `service.py`, `cli.py` | the one entry point and the command line | planned |
+
+The publish step removes the old output first, so a failed build leaves nothing that can be queried.

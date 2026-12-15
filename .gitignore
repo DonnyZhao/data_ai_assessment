@@ -10,3 +10,4 @@ logs/
 .ruff_cache/
 .pytest_cache/
 .user.yml
+.DS_Store
