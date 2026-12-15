@@ -56,3 +56,7 @@ written inside the build window but is informed by that attempt; the sample data
 - The owner's Google key for the reviewer was rejected with `CONSUMER_SUSPENDED` (the Google project is suspended). The
   reviewer code was proved live against the other endpoint instead, and the Gemini lines were left commented in
   `.env.local` until a working key is supplied. Gemini itself was not tested.
+- The first CI run, after the first push, failed on import order in `tests/test_store.py`. Locally `ruff` saw `governed_sql`
+  as an installed third-party package, and in CI it is first-party, so the two disagreed. `./verify.sh` had passed locally
+  for every commit. The fix pins `governed_sql` as first-party in `pyproject.toml`. Found only because CI ran on a clean
+  machine, which is why the push mattered.

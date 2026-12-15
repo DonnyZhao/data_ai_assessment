@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+
 from governed_sql.store import AuditError, Store
 
 NOW = "2026-12-15T08:00:00+00:00"

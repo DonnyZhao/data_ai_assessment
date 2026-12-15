@@ -20,6 +20,9 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP", "S"]
 ignore = ["S101"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["governed_sql"]  # the same answer locally (installed) and in CI (not installed)
+
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S", "E501"]  # SQL strings in test lists are long by nature
 
