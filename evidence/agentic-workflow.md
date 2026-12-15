@@ -23,3 +23,4 @@ written inside the build window but is informed by that attempt; the sample data
 - Documents carried into this repository had been compressed and lost traceability, change control and limitations. The owner said, for the third time, that they are what a bank reviewer assesses. Spec, plan, design detail and decisions were rewritten before any further code.
 - Told not to keep asking, the agent tried to build every remaining phase in one go. The owner asked why. The agent now does one reviewable piece at a time, without permission questions.
 - The agent chose `make` without asking. The owner does not use it, so it was replaced by plain `dbt` and Python commands and `verify.sh`.
+- An edit script stopped partway and the agent committed and reported the change as done. The owner's documents were incomplete for one commit; the agent checked the commit and finished the edits in the next.
