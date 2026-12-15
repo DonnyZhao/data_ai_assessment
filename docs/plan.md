@@ -82,8 +82,8 @@ database only. **Queries see changes after `python -m governed_sql.pipeline`**, 
 ## Phase 5: submit
 | Step | What | Check | State |
 |---|---|---|---|
-| 5.1 | `evidence/verify.md` with real output | states what was not tested | to do |
-| 5.2 | fresh clone, install, then `./verify.sh` | A10 | to do |
+| 5.1 | `evidence/verify.md` with real output | states what was not tested | built |
+| 5.2 | fresh clone, install, then `./verify.sh` | A10 | done: 369 passed on a fresh clone |
 | 5.3 | push and make public | **owner approves** | to do |
 
 ## Risks
