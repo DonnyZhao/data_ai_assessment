@@ -11,7 +11,7 @@ from typing import Any
 
 import cedarpy
 
-from governed_sql.analysis import Analysis, AnalysisError, Views, analyze, asks_to_change_data
+from governed_sql.analysis import Analysis, AnalysisError, Views, analyze, asks_to_change_data, contains_personal_data
 
 RULES_FILE = Path(__file__).with_name("rules.cedar")
 REFUSALS = ("R8", "R9", "R1", "R2", "R4", "R3", "R5", "R10")  # the order the spec checks them in
@@ -65,6 +65,38 @@ def decide_request(role: str, question: str, controls: Controls, rules: str | No
     if refused is None:
         return None
     return _decision("DENY", next((r for r in ("R8", "R9") if r in refused), "R5"), None, controls)
+
+
+AI_CALL_RULES = ("R8", "R9", "R11")  # the rules that govern a call to a model
+
+
+def ai_call_controls(controls: Controls) -> str | None:
+    """The controls, from the policy seed, that govern a call to a model, as one comma-separated text.
+
+    None when the catalogue lacks any of them: then no call may be made, because nothing could be named as its control.
+    """
+    if not all(rule in controls and controls[rule].get("control_id") for rule in AI_CALL_RULES):
+        return None
+    return ",".join(sorted({controls[rule]["control_id"] for rule in AI_CALL_RULES}))
+
+
+def decide_ai_call(role: str, purpose: str, question: str, payload: str, controls: Controls,
+                   rules: str | None = None) -> Decision | None:
+    """The decision on one call to a model, taken before it is made. None means the call may go ahead.
+
+    `payload` is everything the person or the model added to the prompt: the question, and for a review the SQL.
+    """
+    if ai_call_controls(controls) is None:  # the catalogue is read first
+        return _decision("DENY", "R5", None, controls)
+    facts = {"role": role, "purpose": purpose, "asks_to_change_data": asks_to_change_data(question),
+             "has_personal_data": contains_personal_data(payload)}
+    try:
+        refused = _ask("call_llm", facts, RULES_FILE.read_text(encoding="utf-8") if rules is None else rules)
+    except Exception:  # an unreadable rules file or any engine failure is a refusal
+        return _decision("DENY", "R5", None, controls)
+    if refused is None:
+        return None
+    return _decision("DENY", next((r for r in ("R8", "R9", "R11") if r in refused), "R5"), None, controls)
 
 
 def _facts(role: str, analysis: Analysis, views: Views) -> dict[str, Any]:

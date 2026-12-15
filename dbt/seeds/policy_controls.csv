@@ -9,3 +9,4 @@ R7,ALLOW,Allowed with a row limit,CPS230.CONTROLS-AI,loose
 R8,DENY,Your role may not ask questions,CPG235.ACCESS_CONTROLS,unverified
 R9,DENY,The request asks to change data; this service only reads,CPS234.IS_CONTROLS_DESIGN,unverified
 R10,DENY,The query can never return a row,CPS230.CONTROLS-AI,loose
+R11,DENY,Personal data must not be sent to an AI model,APP.11,unverified

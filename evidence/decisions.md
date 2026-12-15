@@ -155,3 +155,12 @@
   filter that is constant false, found by folding simple constants in the parsed query.
 - **Alternatives:** leave it to the model (failed); a model judges intent (the thing under guard).
 - **Consequence:** more false refusals; constant folding handles only simple cases, so a disguised no-op can still pass.
+
+## D19. Every call to a model is its own governed decision, with the policy seed read first
+- **Context:** the owner: AI governance means applying a control to each AI API call, and the policy seed exists to be
+  read before the call. Until now only the SQL that came back was decided, and the call itself was not.
+- **Decision:** before each call (generate, review) the service checks that the seed-derived catalogue holds the controls
+  for the call rules, then asks Cedar (`call_llm`: R8, R9, R11). It writes one audit record per call, allowed or refused,
+  with the controls from the seed. Personal data in what is sent (R11) stops the call.
+- **Alternatives:** gate only the SQL (what failed to cover the call itself); log calls without deciding (no control).
+- **Consequence:** one extra record per model call; R11 is a pattern list, so names and addresses are not recognised.

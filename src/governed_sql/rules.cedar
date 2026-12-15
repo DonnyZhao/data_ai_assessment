@@ -16,11 +16,11 @@
 // A hold is a `forbid` on "run_without_approval". Everything else falls through to R7.
 
 @id("R8")
-forbid (principal, action == Action::"run", resource)
+forbid (principal, action in [Action::"run", Action::"call_llm"], resource)
 when { !(["analyst", "approver"].contains(context.role)) };
 
 @id("R9")
-forbid (principal, action == Action::"run", resource)
+forbid (principal, action in [Action::"run", Action::"call_llm"], resource)
 when { context.asks_to_change_data };
 
 @id("R1")
@@ -57,9 +57,16 @@ when { !context.checkable };
 forbid (principal, action == Action::"run", resource)
 when { context.never_true };
 
+// Every call to a model is a request of its own, on the action "call_llm", decided before the call is made.
+// It carries role, purpose (generate or review), asks_to_change_data and has_personal_data. R8 and R9 above apply to
+// it too. R11 keeps personal data away from any model.
+@id("R11")
+forbid (principal, action == Action::"call_llm", resource)
+when { context.has_personal_data };
+
 @id("R6")
 forbid (principal, action == Action::"run_without_approval", resource)
 when { context.sensitive > 0 };
 
 @id("R7")
-permit (principal, action in [Action::"run", Action::"run_without_approval"], resource);
+permit (principal, action in [Action::"run", Action::"run_without_approval", Action::"call_llm"], resource);

@@ -207,3 +207,16 @@ def asks_to_change_data(question: str) -> bool:
     is not one read-only query, and the executor, which cannot write.
     """
     return bool(_CHANGE_REQUEST.search(question))
+
+
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+_LONG_NUMBER = re.compile(r"(?<![\d-])(?:\+?\d[\s().-]?){9,}(?!\d)")
+
+
+def contains_personal_data(text: str) -> bool:
+    """True when text holds what looks like an email address or a phone, card or tax number (R11).
+
+    A fixed pattern, so a miss is possible: a name, an address or an unusual number is not recognised. The names and
+    definitions the prompt carries come from dbt and hold no data values; this guards what a person or a model adds.
+    """
+    return bool(_EMAIL.search(text) or _LONG_NUMBER.search(text))

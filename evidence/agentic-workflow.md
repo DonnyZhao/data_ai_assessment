@@ -75,3 +75,7 @@ written inside the build window but is informed by that attempt; the sample data
 - The previous fix made the guardrail depend on the model replying `CANNOT_ANSWER`. The owner said the guardrail has to
   work, meaning it must not need the model's cooperation. The agent added rule R9, which reads the words of the request
   in Cedar before any model is called. The earlier "model declines" tests had to move to a request R9 cannot see.
+- The agent governed the SQL a model returned but not the call to the model. The owner said each AI API call needs its
+  control and that the policy seed is read first. The gate was added with the catalogue check before every call. The
+  agent also recorded allowed calls under one fixed rule's control, which the owner's point showed to be wrong: the call
+  is governed by several rules, so the record now lists the seed's controls for all of them.

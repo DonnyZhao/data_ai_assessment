@@ -73,6 +73,12 @@ The service takes SQL from a **SQL source**. Nothing downstream knows or trusts 
   and answers OK or REJECT. It runs only when the rules already say ALLOW. A REJECT, or no usable answer, holds the query
   for a person (rule id `REVIEW`). It can never turn a refusal or a hold into an answer. It checks that the SQL answers
   the question; the rules still decide what may run.
+- **Every call to a model is governed on its own** (action `call_llm` in `rules.cedar`). Before the call the service reads
+  the control catalogue that dbt loaded from the policy seed; if it lacks the controls for the call rules, nothing is
+  sent (R5). Then Cedar decides: R8 (role), R9 (the request may not order a change to data) and R11 (no email, phone,
+  card or tax number may go to a model, in the question or in the SQL sent for review). One audit record is written per
+  call, allowed or refused, before the call, naming the purpose, the model and the controls from the seed. Keys and
+  prompts are not stored. The saved source makes no call and writes none.
 - If no provider is configured, or it fails, the service says so and refuses. It does not fall back silently.
 - The saved answers were written by the coding agent during the build. They are not captured from a product model.
 
@@ -165,6 +171,7 @@ Checked in this order; the first that applies is reported.
 | R3 | every column read is tagged | DENY | a column with no tag | APRA CPG 235 |
 | R10 | a filter that can never be true (`where 1 = 0`): a no-op must not pass as an answer | DENY | `select id from fct_invoice where 1 = 0` | APRA CPS 230 |
 | R5 | anything that cannot be checked, or any policy error | DENY | unparsable text | APRA CPS 230 |
+| R11 | a call to a model whose payload holds personal data (email, phone, card or tax number) | DENY (the call is not made) | "What did jane@example.com buy?" | Privacy Act APP 11 |
 | R6 | any use of a confidential or personal column | NEEDS_APPROVAL | `select sum(total_amount) from fct_invoice` | ASIC REP 798 |
 | R7 | everything else | ALLOW, row limit | customers per country | APRA CPS 230 |
 
@@ -300,4 +307,5 @@ from the end. There is no row access control: every allowed caller sees all rows
 | A18 | a stub provider returns hostile SQL | asked | refused or held like any other SQL | 2 |
 | A20 | a request in words that orders a change to data | asked through `question` | refused R9 before any model is called, and recorded | 2 |
 | A21 | a model writes a query that can never return a row | asked | refused R10, not shown as an answer | 2 |
+| A22 | a question that would send personal data to a model, or a catalogue with no controls for the call rules | asked through `question` | no call is made; one audit record names the rule and control | 2 |
 | A19 | `provider` is chosen with no endpoint, or the provider fails | asked | refused with a clear message, no fallback | 2 |

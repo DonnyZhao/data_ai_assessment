@@ -63,6 +63,7 @@ database only. **Queries see changes after `python -m governed_sql.pipeline`**, 
 | 2.7 | **optional:** live provider through one OpenAI-compatible endpoint | `sources.py` | the owner runs one question with their own endpoint; result in `verify.md` | | built; tried live with the owner's key, see `evidence/text-to-sql-trial.md` |
 | 2.8 | **optional:** HTTP endpoint for AI agents, localhost only | `api.py` | an agent call is checked, held or refused like a command-line call | | optional |
 | 2.9 | **added after review:** optional second model reviews the first model's SQL; it can only tighten (D16) | `sources.py`, `service.py`, `config.py` | a REJECT, an error or an unclear answer holds the query; it never loosens a refusal | A17, A18 | built, to review; Gemini key rejected by Google, tried with a stand-in |
+| 2.11 | **added after review:** AI governance per model call: the policy seed is read first, each call is decided in Cedar (R8, R9, R11) and recorded | `rules.cedar`, `policy.py`, `service.py` | no call when a rule refuses or the catalogue lacks the controls; one record per call | A22 | built, to review |
 | 2.10 | **added after review:** optional Streamlit page to ask questions in a browser | `ui.py`, `requirements-ui.txt` | the page answers, holds and refuses, and shows the SQL, rule and control | A1, A3-A6 | built, to review |
 
 ## Phase 3: govern
