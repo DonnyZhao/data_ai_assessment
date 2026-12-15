@@ -39,7 +39,8 @@
 - **Alternatives:** require a model key; ship a local model (large download).
 - **Consequence:** by default no live AI is shown and model accuracy is not tested. A provider is chosen by
   environment settings through one OpenAI-compatible endpoint, and its output meets the same rules. The control does
-  not depend on which model is used. The same codebase runs with no key.
+  not depend on which model is used. The same codebase runs with no key. Private values live in a git-ignored
+  `.env.local`, the same two-layer idea as the owner's other platform: a committed example and a private file.
 
 ## D7. A human only for suspected queries
 - **Context:** approving every AI-written query would not scale, and reviewers would stop reading them.

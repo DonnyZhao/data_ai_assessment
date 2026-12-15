@@ -169,8 +169,14 @@ stored.** Log lines carry ids and decisions, never SQL text or values.
 | `GOVSQL_LLM_API_KEY` | none | optional, for endpoints that need one |
 | `GOVSQL_LLM_TIMEOUT_SECONDS` | 20 | 1 to 120 |
 
-Values are read from the environment, which the owner may fill from a private `.env.dev`. That file is never committed.
-Names carry the `GOVSQL_` prefix so they cannot collide with other projects' settings.
+**Where values come from, first match wins:** the process environment, then `.env.local` in the repository root, then
+the defaults above. `.env.example` is committed and documents every setting with no secret. `.env.local` is the
+owner's private file: git ignores it, and it is the only place a key is kept.
+
+- Only `GOVSQL_` names are read, so the file cannot change other tools' settings.
+- A line that is not `NAME=value` stops the service, and the message never repeats the value.
+- If `.env.local` holds a key and other users can read the file, the service refuses to start until it is `chmod 600`.
+- The key is never printed, logged, stored or shown in an error.
 
 ## 10. Known limitations
 Small groups and repeated queries can still reveal individuals. Public columns together (company, city, country) may
