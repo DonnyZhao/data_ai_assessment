@@ -1,8 +1,28 @@
 # Staging: typed copy of each raw table. Unmasked, so queries may never read it.
+# Referential integrity is checked here, on the whole data, before anything is masked.
 version: 2
 models:
-  - {name: stg_customer, columns: [{name: customer_id, data_tests: [unique, not_null]}]}
-  - {name: stg_invoice, columns: [{name: invoice_id, data_tests: [unique, not_null]}]}
-  - {name: stg_invoice_line, columns: [{name: invoice_line_id, data_tests: [unique, not_null]}]}
-  - {name: stg_track, columns: [{name: track_id, data_tests: [unique, not_null]}]}
-  - {name: stg_genre, columns: [{name: genre_id, data_tests: [unique, not_null]}]}
+  - name: stg_customer
+    data_tests: [{expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('raw_customer')}}}]
+    columns:
+      - {name: customer_id, data_tests: [unique, not_null]}
+  - name: stg_invoice
+    data_tests: [{expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('raw_invoice')}}}]
+    columns:
+      - {name: invoice_id, data_tests: [unique, not_null]}
+      - {name: customer_id, data_tests: [not_null, {relationships: {arguments: {to: ref('stg_customer'), field: customer_id}}}]}
+  - name: stg_invoice_line
+    data_tests: [{expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('raw_invoice_line')}}}]
+    columns:
+      - {name: invoice_line_id, data_tests: [unique, not_null]}
+      - {name: invoice_id, data_tests: [not_null, {relationships: {arguments: {to: ref('stg_invoice'), field: invoice_id}}}]}
+      - {name: track_id, data_tests: [not_null, {relationships: {arguments: {to: ref('stg_track'), field: track_id}}}]}
+  - name: stg_track
+    data_tests: [{expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('raw_track')}}}]
+    columns:
+      - {name: track_id, data_tests: [unique, not_null]}
+      - {name: genre_id, data_tests: [not_null, {relationships: {arguments: {to: ref('stg_genre'), field: genre_id}}}]}
+  - name: stg_genre
+    data_tests: [{expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('raw_genre')}}}]
+    columns:
+      - {name: genre_id, data_tests: [unique, not_null]}

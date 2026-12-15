@@ -1,4 +1,5 @@
 """Load stage: A2 (masking), A9 (untagged column fails), and no raw data in what is served (A4)."""
+import csv
 import json
 from pathlib import Path
 
@@ -32,9 +33,9 @@ def break_seed(project: Path) -> None:
 def break_tag(project: Path) -> None:
     schema = project / "models" / "marts" / "schema.yml"
     text = schema.read_text(encoding="utf-8")
-    old = "{name: email, config: {meta: {classification: personal, masking: hash}}}"
+    old = "{name: email, config: {meta: {classification: personal, masking: hash}}"
     assert old in text
-    schema.write_text(text.replace(old, "{name: email}"), encoding="utf-8")
+    schema.write_text(text.replace(old, "{name: email", 1), encoding="utf-8")
 
 
 def break_derived_model(project: Path) -> None:
@@ -104,3 +105,38 @@ def test_the_layers_hold_the_expected_models(built: Settings) -> None:
     found = {(n["schema"], n["name"]) for n in manifest["nodes"].values() if n["resource_type"] in ("model", "seed")}
     assert ("raw", "raw_invoice_line") in found and ("staging", "stg_invoice_line") in found
     assert ("intermediate", "int_invoice_customer") in found and ("marts", "fct_sales") in found
+
+
+def edit_seed(project: Path, seed: str, column: str, value: str) -> None:
+    """Set one column of the first data row of a seed."""
+    path = project / "seeds" / seed
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    rows[1][rows[0].index(column)] = value
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows(rows)
+
+
+@pytest.mark.parametrize(("seed", "column", "value", "failed_test"), [
+    ("raw_invoice.csv", "total", "-5", "expect_column_values_to_be_between"),
+    ("raw_invoice_line.csv", "quantity", "0", "expect_column_values_to_be_between"),
+    ("raw_track.csv", "milliseconds", "0", "expect_column_values_to_be_between"),
+    ("raw_invoice_line.csv", "invoice_id", "99999", "relationships"),
+    ("raw_track.csv", "genre_id", "99999", "relationships"),
+])
+def test_bad_data_fails_the_load(project: Path, tmp_path: Path, seed: str, column: str, value: str,
+                                 failed_test: str) -> None:
+    """Data quality lives in dbt tests; this proves a failing one stops the load and serves nothing."""
+    edit_seed(project, seed, column, value)
+    settings = Settings(state_dir=tmp_path / "state")
+    with pytest.raises(BuildError, match=failed_test):
+        build(settings, project)
+    assert not settings.bundle.exists()
+
+
+def test_a_layer_that_loses_rows_fails_reconciliation(project: Path, tmp_path: Path) -> None:
+    """A transformation that silently drops invoices is caught by comparing with its parent table."""
+    model = project / "models" / "intermediate" / "int_invoice_customer.sql"
+    model.write_text(model.read_text(encoding="utf-8") + "where i.invoice_id > 1\n", encoding="utf-8")
+    with pytest.raises(BuildError, match="expect_table_row_count_to_equal_other_table_int_invoice_customer"):
+        build(Settings(state_dir=tmp_path / "state"), project)

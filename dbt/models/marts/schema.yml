@@ -3,59 +3,65 @@ version: 2
 models:
   - name: dim_customer
     description: One row per customer.
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 59}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_customer')}}}]
     columns:
       - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
-      - {name: first_name, config: {meta: {classification: personal, masking: redact}}}
-      - {name: last_name, config: {meta: {classification: personal, masking: redact}}}
+      - {name: first_name, config: {meta: {classification: personal, masking: redact}}, data_tests: [not_null, {accepted_values: {arguments: {values: ['***']}}}]}
+      - {name: last_name, config: {meta: {classification: personal, masking: redact}}, data_tests: [not_null, {accepted_values: {arguments: {values: ['***']}}}]}
       - {name: company, config: {meta: {classification: public}}}
-      - {name: address, config: {meta: {classification: personal, masking: redact}}}
-      - {name: city, config: {meta: {classification: public}}}
+      - {name: address, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
+      - {name: city, config: {meta: {classification: public}}, data_tests: [not_null]}
       - {name: state, config: {meta: {classification: public}}}
-      - {name: country, config: {meta: {classification: public}}}
-      - {name: postal_code, config: {meta: {classification: personal, masking: redact}}}
-      - {name: phone, config: {meta: {classification: personal, masking: redact}}}
-      - {name: fax, config: {meta: {classification: personal, masking: redact}}}
-      - {name: email, config: {meta: {classification: personal, masking: hash}}}
+      - {name: country, config: {meta: {classification: public}}, data_tests: [not_null]}
+      - {name: postal_code, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
+      - {name: phone, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
+      - {name: fax, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
+      - {name: email, config: {meta: {classification: personal, masking: hash}}, data_tests: [not_null, {expect_column_values_to_match_regex: {arguments: {regex: '^[0-9a-f]{64}$'}}}]}
       - {name: support_rep_id, config: {meta: {classification: public}}}
   - name: fct_invoice
     description: One row per sale.
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 412}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}}]
     columns:
       - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
       - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null, {relationships: {arguments: {to: ref('dim_customer'), field: customer_id}}}]}
-      - {name: invoice_date, config: {meta: {classification: public}}}
-      - {name: billing_address, config: {meta: {classification: personal, masking: redact}}}
+      - {name: invoice_date, config: {meta: {classification: public}}, data_tests: [not_null]}
+      - {name: billing_address, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
       - {name: billing_city, config: {meta: {classification: public}}}
       - {name: billing_state, config: {meta: {classification: public}}}
-      - {name: billing_country, config: {meta: {classification: public}}}
-      - {name: billing_postal_code, config: {meta: {classification: personal, masking: redact}}}
-      - {name: total, config: {meta: {classification: confidential}}}
+      - {name: billing_country, config: {meta: {classification: public}}, data_tests: [not_null]}
+      - {name: billing_postal_code, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
+      - {name: total, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice'), compare_column: total}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 1000}}}]}
   - name: fct_invoice_line
     description: One row per item sold.
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 2240}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line')}}}]
     columns:
       - {name: invoice_line_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
       - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null]}
-      - {name: track_id, config: {meta: {classification: public}}}
-      - {name: unit_price, config: {meta: {classification: confidential}}}
-      - {name: quantity, config: {meta: {classification: confidential}}}
+      - {name: track_id, config: {meta: {classification: public}}, data_tests: [not_null]}
+      - {name: unit_price, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line'), compare_column: unit_price}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 100}}}]}
+      - {name: quantity, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line'), compare_column: quantity}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 1, max_value: 1000}}}]}
   - name: dim_track
     description: Product catalogue.
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 3503}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_track')}}}]
     columns:
       - {name: track_id, config: {meta: {classification: public}}, data_tests: [unique, not_null]}
-      - {name: name, config: {meta: {classification: public}}}
-      - {name: genre_id, config: {meta: {classification: public}}}
+      - {name: name, config: {meta: {classification: public}}, data_tests: [not_null]}
+      - {name: genre_id, config: {meta: {classification: public}}, data_tests: [not_null]}
       - {name: composer, config: {meta: {classification: public}}}
-      - {name: milliseconds, config: {meta: {classification: public}}}
-      - {name: unit_price, config: {meta: {classification: public}}}
+      - {name: milliseconds, config: {meta: {classification: public}}, data_tests: [not_null, {expect_column_values_to_be_between: {arguments: {min_value: 1, max_value: 10000000}}}]}
+      - {name: unit_price, config: {meta: {classification: public}}, data_tests: [not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 100}}}]}
   - name: dim_genre
     description: Product categories.
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 25}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_genre')}}}]
     columns:
       - {name: genre_id, config: {meta: {classification: public}}, data_tests: [unique, not_null]}
-      - {name: name, config: {meta: {classification: public}}}
+      - {name: name, config: {meta: {classification: public}}, data_tests: [not_null]}
   - name: fct_sales
     description: Sales with month and country, for reporting.
+    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 412}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}}]
     columns:
       - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
-      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}}
-      - {name: sales_month, config: {meta: {classification: public}}}
-      - {name: country, config: {meta: {classification: public}}}
-      - {name: total, config: {meta: {classification: confidential}}}
+      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null]}
+      - {name: sales_month, config: {meta: {classification: public}}, data_tests: [not_null, {expect_column_values_to_match_regex: {arguments: {regex: '^[0-9]{4}-[0-9]{2}$'}}}]}
+      - {name: country, config: {meta: {classification: public}}, data_tests: [not_null]}
+      - {name: total, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice'), compare_column: total}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 1000}}}]}
