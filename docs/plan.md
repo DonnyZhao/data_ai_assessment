@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.1, **draft for the owner's review** |
+| Version | 1.3, **draft for the owner's review** |
 | Window | first commit 16:29, final commit by 19:29 (2026-12-15) |
-| Now | phases 0 and 1 committed; phase 2 next |
+| Now | see the tracker below |
 
 ## Approach
 Join the whole path first, as thin as possible (phase 2), then add controls to it. This avoids running out of time
@@ -14,6 +14,35 @@ with good parts and no working workflow.
 flowchart LR
     P0[0 Specify] --> P1[1 Load] --> P2[2 Ask] --> P3[3 Govern] --> P4[4 Operate] --> P5[5 Submit]
 ```
+
+## Tracker
+One piece per turn. Each is committed on its own, so it can be reviewed or redone without the others.
+
+| Piece | What | State |
+|---|---|---|
+| 0 | requirements, spec, plan, design | committed, open to change |
+| 1 | load: seeds, masking, masked-only database | committed |
+| 1x | **one-off:** export the AI policy reference from EC2 | exported, **awaiting review** |
+| 2.1 | SQL analysis | committed |
+| 2.2 | rules in Cedar, linked to the policy reference | next |
+| 2.3 | audit log | to do |
+| 2.4 | read-only run and single entry point | to do |
+| 2.5 | command line, saved questions, `make demo` | to do |
+| 3 | approval of suspected queries | to do |
+| 4 | status, logs, limits, runbook | to do |
+| 5 | evidence, fresh clone, submission | to do |
+
+**To revise a phase:** say which and what. Its section here and its criteria in `spec.md` change first, then the
+code, in a new commit. History is not rewritten.
+
+## One-off step 1x: AI policy reference
+| | |
+|---|---|
+| Run by | the owner or the agent, once; never by a reviewer or CI |
+| Command | `scripts/export_policy_reference.sh`, with `POLICY_PSQL` set to a read-only `psql` command |
+| Output | `dbt/seeds/ai_policy_reference.csv` |
+| Done when | the owner has read the CSV and the rule mapping, and it is committed |
+| Refresh | run again, review the diff, commit |
 
 ## How every phase runs
 1. Tests written from the phase's acceptance criteria (`spec.md` section 11).
@@ -36,7 +65,7 @@ flowchart LR
 - **Review:** `dbt/README.md`, `dbt/models/masked/schema.yml`, `dbt/seeds/policy_controls.csv`.
 
 ### Phase 2: ask
-- **Delivers, in commit order:** the AI policy reference export (owner reviews the CSV); saved questions in `examples/`; SQL analysis; Cedar rules R1-R5, R7, R8; read-only
+- **Delivers, in commit order:** saved questions in `examples/`; SQL analysis; Cedar rules R1-R5, R7, R8; read-only
   executor; SQLite audit chain; one entry point; command line; `make demo`.
 - **Criteria:** A1-A5, A8, A11, A14-A17.
 - **Tests first:** golden questions; hostile SQL (writes, base tables, file functions, hidden in subqueries and CTEs);
