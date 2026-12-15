@@ -16,6 +16,11 @@ Loaded. Masked data: .../var/serving.duckdb     (dbt load, then publish)
 ```
 Run on macOS, Python 3.12.
 
+### Also on a second machine
+The tracked files were copied (additive, no secrets, no `.env.local`) to a new folder on a Linux server and run there with
+Python 3.12: install, dbt load and `./verify.sh` gave `369 passed in 305.83s (0:05:05)`, exit 0. That server holds a
+Snowflake connection, which is the target of the planned phase 6; this repository does not use it yet.
+
 ## 2. CI on a clean Linux machine
 GitHub Actions (`ubuntu-latest`, Python 3.12) runs the same `./verify.sh`. Its history on this repository:
 
