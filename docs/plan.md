@@ -1,17 +1,76 @@
 # Execution plan
 
-Join the whole path first, as thin as possible, then add controls.
+| | |
+|---|---|
+| Version | 1.1, **draft for the owner's review** |
+| Window | first commit 16:29, final commit by 19:29 (2026-12-15) |
+| Now | phases 0 and 1 committed; phase 2 next |
 
-| Phase | Builds | Done when | Brief |
-|---|---|---|---|
-| 0 Agree | requirements, spec, plan, design, decisions | first commit | B1, B12 |
-| 1 Load | seeds, masking by tag, one derived model, dbt tests, policy catalogue, masked-only database | `make build` | B2, B5, B14 |
-| 2 Ask | saved questions, analysis, rules, one entry point, read-only run, audit, command line | a question answered and one refused | B1, B8 |
-| 3 Govern | row-level rule, approval | A6, A7 | B1 |
-| 4 Operate | status, logs, settings, limits, hostile cases, runbook | A12, A13 | B6, B7 |
-| 5 Submit | evidence, fresh-clone check, repository made public on approval | every requirement has proof or a stated gap | B9-B11, B16 |
+## Approach
+Join the whole path first, as thin as possible (phase 2), then add controls to it. This avoids running out of time
+with good parts and no working workflow.
 
-Each phase: tests from the criteria, code, `make verify`, commit. The agent runs the phases without stopping for
-approval. It stops before a push, making the repository public, or committing data exported from the owner's systems.
+```mermaid
+flowchart LR
+    P0[0 Specify] --> P1[1 Load] --> P2[2 Ask] --> P3[3 Govern] --> P4[4 Operate] --> P5[5 Submit]
+```
 
-**If late:** drop limits and extras, and say so. Never drop the workflow, approval, tests or evidence.
+## How every phase runs
+1. Tests written from the phase's acceptance criteria (`spec.md` section 11).
+2. Code, then `make verify`.
+3. Folder README, traceability and `agentic-workflow.md` updated in the same phase.
+4. Small commits, one working piece each.
+5. A short report. The owner reviews the commits while work continues.
+
+## Phases
+
+### Phase 0: specify
+- **Delivers:** requirements, spec, plan, architecture, design detail, decisions, intent.
+- **Done when:** the owner accepts them.
+- **Review:** is the workflow right; are the rules right; is anything the brief asks missing.
+
+### Phase 1: load (built)
+- **Delivers:** seeds, masking by tag, derived `sales` model, dbt tests, control catalogue, masked-only database.
+- **Criteria:** A2 (masking), A9.
+- **Done when:** `make verify` passes (it does: 28 dbt results, 5 tests).
+- **Review:** `dbt/README.md`, `dbt/models/masked/schema.yml`, `dbt/seeds/policy_controls.csv`.
+
+### Phase 2: ask
+- **Delivers, in commit order:** saved questions in `examples/`; SQL analysis; Cedar rules R1-R5, R7, R8; read-only
+  executor; SQLite audit chain; one entry point; command line; `make demo`.
+- **Criteria:** A1-A5, A8, A11, A14, A15.
+- **Tests first:** golden questions; hostile SQL (writes, base tables, file functions, hidden in subqueries and CTEs);
+  an edited audit record; a rule with no catalogue entry.
+- **Done when:** one question is answered and one refused, both recorded.
+- **Review:** the rules file, then the demo output.
+
+### Phase 3: govern
+- **Delivers:** the row-level rule R6; approval lifecycle; approve, reject, run and list commands.
+- **Criteria:** A6, A7.
+- **Tests first:** each row of spec 5.1; self-approval, expiry, changed SQL, second use.
+- **Done when:** held, approved and run appear in the demo and audit log.
+- **Review:** spec 5.1 against the test list.
+
+### Phase 4: operate
+- **Delivers:** log lines, `make status`, settings tests, time and memory limits, `evidence/operate.md`.
+- **Criteria:** A12, A13.
+- **Done when:** every row of spec section 8 has a test or a stated gap.
+- **Review:** could someone who did not build it recover from a failure using `operate.md`?
+
+### Phase 5: submit
+- **Delivers:** `evidence/verify.md` with real output, final evidence pack, fresh-clone run, CI result.
+- **Criteria:** A10; every requirement has proof or a stated gap.
+- **Owner approves:** push, and making the repository public.
+
+## Risks
+| Risk | Effect | Response |
+|---|---|---|
+| time runs out | no end-to-end workflow | phase 2 before anything optional |
+| Cedar library behaves differently than expected | rules blocked | try it first in phase 2; fall back to Python and record why |
+| the analysis misses a way to read a column | confidential data without approval | refuse unknown constructs; hostile cases; only masked data is served |
+| documents drift from code | reviewer misled | traceability updated in each phase |
+| unverified control references | a claim a bank would reject | marked `unverified`; owner checks before publishing |
+
+## If late
+Drop, in this order: time and memory limits, then `make status`, each stated as a gap. Never drop the workflow,
+approval, tests or evidence.
