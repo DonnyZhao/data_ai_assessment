@@ -51,14 +51,17 @@ if asked and question.strip():
     except AuditError as error:
         st.error(f"The decision could not be recorded, so nothing is shown: {error}")
     else:
-        line = f"{answer.outcome}: rule {answer.rule_id}, control {answer.control_id} ({answer.control_name})"
+        line = f"{answer.outcome}: rule {answer.rule_id}"
+        if answer.control_id:
+            line += f", control {answer.control_id} ({answer.control_name})"
         if answer.outcome == "ALLOW":
             st.success(line)
         elif answer.outcome == "NEEDS_APPROVAL":
             st.warning(f"{line}. {answer.reason}")
         else:
             st.error(f"{line}. {answer.reason}")
-        st.code(answer.sql, language="sql")
+        if answer.sql:
+            st.code(answer.sql, language="sql")
         if answer.rows is not None:
             st.dataframe([dict(zip(answer.columns or (), row, strict=True)) for row in answer.rows])
             if answer.truncated:

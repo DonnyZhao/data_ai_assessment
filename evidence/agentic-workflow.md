@@ -66,3 +66,9 @@ written inside the build window but is informed by that attempt; the sample data
   first, and the button press can be lost; there was also no sign that a slow model call was running. The page now uses a
   form (Enter or the button submits) and shows a spinner. The automated page tests had not caught it because they set the
   text without a real browser; it was confirmed fixed by typing and clicking in a browser.
+- The owner typed "remove all invoice" in the page and saw ALLOW. The model had refused in its own way by writing a
+  harmless `SELECT ... WHERE 1 = 0`, and the rules rightly allowed that query, so the page showed an ALLOW for a request
+  to delete data. Nothing was changed, but the answer was misleading: the rules check the SQL, not the intent. The model
+  is now told to reply `CANNOT_ANSWER: <reason>` instead of inventing a query; that is shown as a refusal (rule `SOURCE`)
+  and written to the audit log. This depends on the model following the instruction; the optional reviewer is the second
+  line, and a request to write data still cannot succeed because rule R1 and the read-only executor stand behind it.

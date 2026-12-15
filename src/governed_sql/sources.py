@@ -20,11 +20,16 @@ SYSTEM = (
     "You write one read-only DuckDB SQL query that answers the user's question, using only the tables and columns "
     "listed. Reply with the SQL only. Use the plain table names (no schema). Use whatever columns the question needs: "
     "the classification beside each column is for information, and the service decides separately what may run. "
-    "Never write anything but a single SELECT.")
+    "Never write anything but a single SELECT. If the question asks to change, delete or add data, or cannot be "
+    "answered by reading these tables, do not invent a query: reply exactly CANNOT_ANSWER: followed by a short reason.")
 
 
 class SourceError(Exception):
     """No SQL could be obtained. The message never contains the key."""
+
+
+class Declined(SourceError):
+    """The model said the question cannot be answered by a read-only query. That is a refusal, not an error."""
 
 
 def build_prompt(views: dict[str, dict[str, dict[str, Any]]], question: str) -> list[dict[str, str]]:
@@ -38,6 +43,9 @@ def build_prompt(views: dict[str, dict[str, dict[str, Any]]], question: str) -> 
 
 
 def extract_sql(text: str) -> str:
+    if text.strip().upper().startswith("CANNOT_ANSWER"):
+        reason = text.strip().partition(":")[2].strip() or "no reason given"
+        raise Declined(f"The model could not write a read-only query for this: {reason}")
     found = FENCE.search(text)
     sql = (found.group(1) if found else text).strip()
     if not sql:

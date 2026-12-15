@@ -13,7 +13,7 @@ from governed_sql import executor
 from governed_sql.config import Settings
 from governed_sql.executor import ExecutionError
 from governed_sql.policy import Decision, decide
-from governed_sql.sources import SourceError, provider_sql, review_sql, saved_sql
+from governed_sql.sources import Declined, SourceError, provider_sql, review_sql, saved_sql
 from governed_sql.store import Store
 
 
@@ -68,8 +68,14 @@ class Service:
 
     def question(self, user: str, role: str, text: str) -> Answer:
         """A question in words: the configured source writes the SQL, then `ask` treats it like any other SQL."""
-        sql = provider_sql(self.settings, self._views, text) if self.settings.sql_source == "provider" \
-            else saved_sql(text)
+        try:
+            sql = provider_sql(self.settings, self._views, text) if self.settings.sql_source == "provider" \
+                else saved_sql(text)
+        except Declined as declined:
+            question_id = uuid.uuid4().hex[:12]
+            self.store.record(event="ask", user=user, role=role, question_id=question_id, submitted_sql=text,
+                              checked_sql=None, decision="DENY", rule_id="SOURCE", control_id=None)
+            return Answer(question_id, "DENY", "SOURCE", str(declined), "", "", sql="")
         return self.ask(user, role, sql, reviewed_against=text if self.settings.sql_source == "provider" else None)
 
     def _review(self, decision: Decision, question: str, sql: str) -> Decision:

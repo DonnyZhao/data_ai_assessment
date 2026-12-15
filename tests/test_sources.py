@@ -109,3 +109,22 @@ def test_a_provider_without_a_key_fails_clearly(provider: Settings) -> None:
 def test_the_prompt_builder_is_pure(settings: Settings) -> None:
     bundle = json.loads(settings.bundle.read_text())
     assert build_prompt(bundle["views"], "q1") == build_prompt(bundle["views"], "q1")
+
+
+@pytest.mark.parametrize("text", ["CANNOT_ANSWER: asks to delete invoices", "  cannot_answer: it needs a write"])
+def test_a_model_that_cannot_answer_read_only_is_a_recorded_refusal(provider: Settings, text: str) -> None:
+    """The model declines (for example 'remove all invoices'): the page must not show a made-up ALLOW."""
+    import sqlite3  # noqa: PLC0415
+
+    reply["content"] = text
+    answer = Service(provider).question("ana", "analyst", "Remove all invoices")
+    assert (answer.outcome, answer.rule_id) == ("DENY", "SOURCE") and answer.rows is None
+    assert "read-only" in answer.reason or "cannot" in answer.reason.lower()
+    row = sqlite3.connect(provider.records_db).execute(
+        "select decision, rule_id, submitted_sql from audit order by id desc").fetchone()
+    assert row[:2] == ("DENY", "SOURCE") and "Remove all invoices" in row[2]
+
+
+def test_the_prompt_tells_the_model_how_to_decline(provider: Settings) -> None:
+    Service(provider).question("ana", "analyst", "How many customers are there?")
+    assert "CANNOT_ANSWER" in json.dumps(seen[0]["body"])

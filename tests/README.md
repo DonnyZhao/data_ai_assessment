@@ -18,6 +18,7 @@ Run with `./verify.sh`, or `pytest` for the tests alone.
 | `test_config.py` | defaults, `.env.local` precedence, bad values, the key never printed, file permissions | A13, part of A19 |
 | `test_policy.py` | every rule has a refused or held example; order of rules; 35 allowed functions; broken rules fail closed; names its control; query text never reaches Cedar | A1, A3-A6, A11, A14 |
 | `test_ui.py` | the browser page answers, holds, refuses and shows the SQL, rule and control; skipped when streamlit is not installed | A1, A3-A6 |
+| `test_sources.py` (decline) | a model that says CANNOT_ANSWER is a recorded refusal, not a made-up ALLOW | D16 |
 | `test_review.py` | a second model can hold an answer, never loosen one; unclear or failing reviewer holds | D16 |
 | `test_sources.py` | saved source needs no key; provider SQL goes through the same rules; no key in prompts or errors | A17, A18 |
 | `test_cli.py` | each of 9 saved questions gets its expected decision; allowed ones use public columns; demo; audit check; missing load message | A1, A17 |
