@@ -62,7 +62,7 @@ sequenceDiagram
 | A6, A7 | R6 | policy, records | | planned |
 | A8 | | records | | planned |
 | A9 | R3 | masking macro, pipeline | `test_data.py` | passes |
-| A10 | | `Makefile`, CI | CI | not run yet |
+| A10 | | `verify.sh`, CI | CI | not run yet |
 | A11 | R5 | analysis, policy | | planned |
 | A12, A13 | | service, settings | | planned |
 | A14 | all | catalogue, service | | catalogue loaded; check planned |
@@ -71,13 +71,13 @@ sequenceDiagram
 ## 5. Ownership and change control (proposed)
 | Change | Who proposes | Who approves | Check | Roll back |
 |---|---|---|---|---|
-| column tag or masked model | engineer | data owner | `make verify` | revert, rebuild |
+| column tag or masked model | engineer | data owner | `./verify.sh` | revert, rebuild |
 | rule or allowed function | engineer | data owner and security reviewer | hostile cases | revert |
 | control catalogue entry | engineer | risk or compliance | source checked | revert, rebuild |
 | setting | operator | service owner | startup validation | restore |
 
 ## 6. CI/CD and promotion to a cloud enterprise environment
-**Built:** a GitHub Actions workflow running `make setup` and `make verify` on pushes to `main` and pull requests,
+**Built:** a GitHub Actions workflow installing the requirements and running `./verify.sh` on pushes to `main` and pull requests,
 read-only permission, no secrets. It has not run yet: nothing is pushed.
 
 **Proposed, not built:**

@@ -10,4 +10,4 @@ tagging columns in dbt.
 
 **Assumptions.** Public sample data. AI answers are saved in the repository. Users state their own role.
 
-**Success.** A1-A15 in `docs/spec.md` pass under `make verify`.
+**Success.** A1-A15 in `docs/spec.md` pass under `./verify.sh`.

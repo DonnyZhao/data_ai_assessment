@@ -8,7 +8,9 @@ flowchart LR
     M -- publish step --> V[(serving: masked data only)]
 ```
 
-`make build` runs all of it: dbt first, then `src/governed_sql/pipeline.py` publishes the result.
+`python -m governed_sql.pipeline` runs all of it: `dbt build` first, then it publishes the result.
+
+To run one step, work in this folder with the virtualenv active: `dbt seed`, `dbt run`, `dbt test`.
 
 ## The data
 A sample of music-store sales from the public Chinook database (MIT, see `NOTICE.md`). The customers are fictitious.

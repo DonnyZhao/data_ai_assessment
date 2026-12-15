@@ -13,36 +13,48 @@ data, then allows it, refuses it or asks a second person, and records the outcom
 | 3. Govern | rules, approval, audit log | not built |
 
 ## Run it
-Needs Python 3.11 or later (3.12 used here) and `make`. No key or account. `make setup` downloads pinned packages.
+Needs Python 3.11 or later (3.12 used here). No key or account. Run from the repository root.
 
 ```bash
-make setup
+python3.12 -m venv .venv
 ```
 
 ```bash
-make build
+source .venv/bin/activate
 ```
 
 ```bash
-make verify
+pip install -r requirements.txt
 ```
 
-| Command | Does |
-|---|---|
-| `make setup` | creates `.venv` and installs packages |
-| `make build` | loads the data and publishes the masked-only database in `var/` |
-| `make verify` | lint, type check, build and tests; CI runs the same |
+Load the data and publish the masked-only database:
+
+```bash
+python -m governed_sql.pipeline
+```
+
+Run every check, as CI does:
+
+```bash
+./verify.sh
+```
+
+To run the load one dbt step at a time, from the `dbt/` folder:
+
+```bash
+cd dbt && dbt seed && dbt run && dbt test && cd ..
+```
 
 See the masked data after a build:
 
 ```bash
-.venv/bin/python -c "import duckdb; print(duckdb.connect('var/serving.duckdb', read_only=True).sql('select customer_id, first_name, country from masked.customer limit 3'))"
+python -c "import duckdb; print(duckdb.connect('var/serving.duckdb', read_only=True).sql('select customer_id, first_name, country from masked.customer limit 3'))"
 ```
 
 ## If something fails
 | Symptom | Fix |
 |---|---|
-| setup says Python 3.11 or later is needed | `make setup PYTHON=python3.12` |
+| install fails to find packages | the `python3` in use is too old; create the venv with `python3.12` |
 | build fails with `Untagged column` or `Missing or invalid tag` | tag the column in `dbt/models/masked/schema.yml`; this is the control working |
 
 ## Find your way

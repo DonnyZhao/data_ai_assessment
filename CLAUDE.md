@@ -10,7 +10,7 @@
 
 ## Working rules
 - Write the test from the acceptance criterion before the code.
-- `make verify` passes before every code commit. Small commits; never rewrite history.
+- `./verify.sh` passes before every code commit. Small commits; never rewrite history.
 - No feature that is not in the spec.
 - Record real mistakes and fixes in `evidence/agentic-workflow.md`. Never invent one.
 - State what was not tested.

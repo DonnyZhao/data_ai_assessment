@@ -4,4 +4,4 @@ governed_sql:
   outputs:
     dev:
       type: duckdb
-      path: "{{ env_var('GOVSQL_BUILD_DB', 'var/build.duckdb') }}"
+      path: "{{ env_var('GOVSQL_BUILD_DB', '../var/build.duckdb') }}"

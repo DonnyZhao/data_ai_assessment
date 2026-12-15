@@ -1,6 +1,6 @@
 # Tests
 
-Run with `make verify`.
+Run with `./verify.sh`, or `pytest` for the tests alone.
 
 | Test | Proves | Criterion |
 |---|---|---|

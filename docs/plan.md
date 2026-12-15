@@ -32,17 +32,17 @@ Each step has its own files, command and check.
 ## Phase 1: load
 | Step | What | Files | Run | Check | State |
 |---|---|---|---|---|---|
-| 1.1 | load sample and policy data | `dbt/seeds/` | `make load-seed` | 7 seeds load | review |
-| 1.2 | mask by column tag | `models/masked/schema.yml`, `macros/masked_select.sql` | `make load-models` | 6 views build | review |
-| 1.3 | derived `sales` model | `models/masked/sales.sql` | `make load-models` | 412 rows | review |
-| 1.4 | data tests | `schema.yml`, `dbt/tests/` | `make load-test` | 16 pass | review |
-| 1.5 | rule and control catalogue | `seeds/policy_controls.csv` | `make load-seed` | 8 rules | review |
+| 1.1 | load sample and policy data | `dbt/seeds/` | `dbt seed` | 7 seeds load | review |
+| 1.2 | mask by column tag | `models/masked/schema.yml`, `macros/masked_select.sql` | `dbt run` | 6 views build | review |
+| 1.3 | derived `sales` model | `models/masked/sales.sql` | `dbt run -s sales` | 412 rows | review |
+| 1.4 | data tests | `schema.yml`, `dbt/tests/` | `dbt test` | 16 pass | review |
+| 1.5 | rule and control catalogue | `seeds/policy_controls.csv` | `dbt seed -s policy_controls` | 8 rules | review |
 | 1.6 | **one-off:** export the AI policy reference | `scripts/export_policy_reference.sh`, `seeds/ai_policy_reference.csv` | see below | owner reads CSV and `docs/policy-reference.md` | review, CSV not committed |
-| 1.7 | publish masked-only data and policy bundle | `src/governed_sql/pipeline.py` | `make build` | no raw table served | review |
-| 1.8 | rules name controls by id; a missing id fails the build (A16) | `policy_controls.csv`, `pipeline.py` | `make verify` | | to do, after 1.6 |
+| 1.7 | publish masked-only data and policy bundle | `src/governed_sql/pipeline.py` | `python -m governed_sql.pipeline` | no raw table served | review |
+| 1.8 | rules name controls by id; a missing id fails the build (A16) | `policy_controls.csv`, `pipeline.py` | `./verify.sh` | | to do, after 1.6 |
 
-`make load-*` steps write the build database only. **Queries see changes after `make build`**, which runs 1.1 to 1.7.
-`make load-models` and `make load-test` need `make load-seed` first.
+Run `dbt` commands from the `dbt/` folder with the virtualenv active; `dbt seed` comes first. They write the build
+database only. **Queries see changes after `python -m governed_sql.pipeline`**, run from the root, which does 1.1 to 1.7.
 
 **Step 1.6** is run by the owner or agent, never by a reviewer or CI:
 `POLICY_PSQL='<read-only psql command>' scripts/export_policy_reference.sh`, then review the diff and commit.
@@ -54,7 +54,7 @@ Each step has its own files, command and check.
 | 2.2 | rules R1-R5, R7, R8 in Cedar | `rules.cedar`, `policy.py` | each rule has a refused example | A3-A5, A11, A14 | to do |
 | 2.3 | audit log | `store.py` | an edited record is detected | A8 | to do |
 | 2.4 | read-only run, one entry point | `executor.py`, `service.py` | audit not reachable by query | A1, A2, A15 | to do |
-| 2.5 | saved questions, command line, demo | `examples/`, `cli.py` | `make demo` answers one, refuses one | A1, A17 | to do |
+| 2.5 | saved questions, command line, demo | `examples/`, `cli.py` | `python -m governed_sql.cli demo` answers one, refuses one | A1, A17 | to do |
 
 ## Phase 3: govern
 | Step | What | Files | Check | Criteria | State |
@@ -65,7 +65,7 @@ Each step has its own files, command and check.
 ## Phase 4: operate
 | Step | What | Check | Criteria | State |
 |---|---|---|---|---|
-| 4.1 | log lines and `make status` | decision appears; status reports chain | A12 | to do |
+| 4.1 | log lines and `python -m governed_sql.cli status` | decision appears; status reports chain | A12 | to do |
 | 4.2 | settings and query limits | bad value stops; slow query is stopped | A13 | to do |
 | 4.3 | runbook `evidence/operate.md` | every failure in spec section 8 has a recovery | B7 | to do |
 
@@ -73,7 +73,7 @@ Each step has its own files, command and check.
 | Step | What | Check | State |
 |---|---|---|---|
 | 5.1 | `evidence/verify.md` with real output | states what was not tested | to do |
-| 5.2 | fresh clone, `make setup && make verify` | A10 | to do |
+| 5.2 | fresh clone, install, then `./verify.sh` | A10 | to do |
 | 5.3 | push and make public | **owner approves** | to do |
 
 ## Risks
@@ -85,5 +85,5 @@ Each step has its own files, command and check.
 | unverified control references | marked and reviewed before publishing |
 
 ## If late
-Drop 4.2's query limits, then `make status`, each stated as a gap. Never drop the workflow, approval, tests or
+Drop 4.2's query limits, then the `status` command, each stated as a gap. Never drop the workflow, approval, tests or
 evidence.

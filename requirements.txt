@@ -4,6 +4,8 @@ duckdb==2.0.1
 sqlglot==30.40.0
 cedarpy==4.12.2
 PyYAML==6.0.5
+# this project, so `python -m governed_sql...` works
+-e .
 # checks
 pytest==9.2.0
 ruff==0.17.7

@@ -8,10 +8,10 @@ Paraphrased from the exercise brief. `spec.md` says how each is met, `plan.md` i
 | B1 | one meaningful end-to-end workflow | load data, ask a question, govern the answer | load only |
 | B2 | ownership of the whole slice, running locally with data and configuration | dbt load, service, local databases, sample data | load only |
 | B3 | clear setup and run instructions | `README.md` | written for the load stage |
-| B4 | one build, test and verify command, fit for CI | `make verify`, GitHub Actions | works locally; CI not run |
+| B4 | one build, test and verify command, fit for CI | `./verify.sh`, GitHub Actions | works locally; CI not run |
 | B5 | suitable tests, evaluation or acceptance checks | acceptance criteria, dbt tests, hostile cases | load tests only |
 | B6 | safe handling of configuration, errors and failures | settings validated; refuse when unsure | build fails closed; settings untested |
-| B7 | logs, status, known failure modes or runbook | structured log, `make status`, `evidence/operate.md` | not built |
+| B7 | logs, status, known failure modes or runbook | structured log, a `status` command, `evidence/operate.md` | not built |
 | B8 | at least one guarded failure or safe refusal | refused queries; a bad tag stops the build | build stops on a bad tag |
 | B9 | concise evidence of AI agent use and of checking its output | `evidence/agentic-workflow.md`, `verify.md` | log kept; verify.md not written |
 | B10 | evidence pack: intent, design, agentic workflow, verify, operate, decisions | `evidence/` | verify.md and operate.md missing |

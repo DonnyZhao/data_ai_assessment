@@ -134,7 +134,7 @@ stored.** Log lines carry ids and decisions, never SQL text or values.
 | rule has no catalogue entry | refused |
 | invalid setting | stop with a message; run nothing |
 | build fails | previous served data and bundle are removed |
-| not built yet, or database missing | stop: "run make build" |
+| not built yet, or database missing | stop: "run python -m governed_sql.pipeline" |
 | query exceeds time or memory limit | stopped, recorded as failed, no partial rows |
 | audit record cannot be written | no rows are returned |
 
@@ -164,9 +164,9 @@ from the end. Roles are self-declared. Saved answers say nothing about model acc
 | A7 | a held request | self-approval, expiry or changed SQL | refused | 3 |
 | A8 | an audit log | a record is edited | verification fails | 2 |
 | A9 | a dbt column | with no tag | build fails | 1 |
-| A10 | a clean checkout | `make setup`, `make verify` | pass with no key or account | 5 |
+| A10 | a clean checkout | install, then `./verify.sh` | pass with no key or account | 5 |
 | A11 | unparsable SQL or a policy error | asked | refused with a reason, R5 | 2 |
-| A12 | a running service | a decision is made; `make status` | log line; databases, rules, audit reported | 4 |
+| A12 | a running service | a decision is made; the `status` command | log line; databases, rules, audit reported | 4 |
 | A13 | an invalid setting | the service starts | stops, runs nothing | 4 |
 | A14 | any verdict | returned | names rule and control; no entry means refused | 2 |
 | A15 | a query | tries to read audit or approvals | it cannot; only the executor opens data for queries | 2 |

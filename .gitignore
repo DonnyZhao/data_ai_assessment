@@ -11,3 +11,7 @@ logs/
 .pytest_cache/
 .user.yml
 .DS_Store
+*.egg-info/
+dbt/target/
+dbt/logs/
+dbt_packages/

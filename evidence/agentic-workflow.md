@@ -22,3 +22,4 @@ written inside the build window but is informed by that attempt; the sample data
 - The agent planned to leave the README until the last phase and ran on without a review stop. The owner asked why and for room to review. READMEs are now written with each phase, and each phase ends with a stop.
 - Documents carried into this repository had been compressed and lost traceability, change control and limitations. The owner said, for the third time, that they are what a bank reviewer assesses. Spec, plan, design detail and decisions were rewritten before any further code.
 - Told not to keep asking, the agent tried to build every remaining phase in one go. The owner asked why. The agent now does one reviewable piece at a time, without permission questions.
+- The agent chose `make` without asking. The owner does not use it, so it was replaced by plain `dbt` and Python commands and `verify.sh`.
