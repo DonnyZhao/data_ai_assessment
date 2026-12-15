@@ -77,7 +77,7 @@ database only. **Queries see changes after `python -m governed_sql.pipeline`**, 
 |---|---|---|---|---|
 | 4.1 | log lines and `python -m governed_sql.cli status` | decision appears; status reports chain | A12 | to do |
 | 4.2 | settings and query limits | bad value stops; slow query is stopped | A13 | to do |
-| 4.3 | runbook `evidence/operate.md` | every failure in spec section 8 has a recovery | B7 | to do |
+| 4.3 | runbook `evidence/operate.md` | every failure in spec section 8 has a recovery | B7 | built |
 
 ## Phase 5: submit
 | Step | What | Check | State |
