@@ -37,3 +37,11 @@ written inside the build window but is informed by that attempt; the sample data
   "don't allow them touch sensitive field, or trigger a human-in-the-loop", then "keep simple". The agent removed the
   aggregate code and tests and replaced them with one fact, the sensitive columns a query touches (decision D13). The
   advice was about cost, not correctness, and the owner's call stands.
+- The agent first generated the renamed dbt files with a Python script. The owner said to use dbt for renaming, not
+  Python. The agent discarded the script and wrote the staging SQL and the YAML directly, as a dbt developer would. The
+  owner also raised naming and metadata as the foundation for text-to-SQL, which the agent had not considered when it
+  kept the source's column names in phase 1 (steps 1.11 and 1.12).
+- The agent renamed every column with its table prefix and spelled `id` out as `identifier`, then the owner said
+  `customer_id` and `first_name` are good enough and not to over-engineer. The agent reverted to the source names and kept
+  only the renames that remove a real problem. The owner's first message asked for clear names, and the agent read it
+  more strictly than meant. Cost: about an hour of the three-hour window.

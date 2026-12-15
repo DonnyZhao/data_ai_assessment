@@ -105,3 +105,25 @@
 - **Consequence:** totals and revenue questions need approval, which is the point of the human step. The demo's allowed
   questions use public columns, such as counts by country or genre. The aggregate code and its tests were removed.
 - **Raised by:** the owner ("keep simple"), who set the rule: do not touch sensitive fields, or a human decides.
+
+## D14. Clear names, kept simple, with a `_masked` suffix on personal columns
+- **Context:** analysts and the AI model read column names. `total` says little, and with hundreds of columns nobody
+  can tell which are masked.
+- **Decision:** keep the source name when it is clear (`customer_id`, `first_name`). Rename only what is cryptic
+  (`total` becomes `total_amount`), a bare unit (`milliseconds` becomes `duration_milliseconds`) or ambiguous across
+  tables (`name` becomes `track_name`). A personal column ends in `_masked`. The rename is a plain SQL alias in staging.
+  The load rejects cryptic or vague names and a missing or misplaced `_masked`.
+- **Alternatives:** prefix every column with its table (`customer_first_name`), tried first and rejected as
+  over-engineering; keep every source name (cheap, but `total` and an unmarked email stay).
+- **Consequence:** few renames, so lineage is easy to read. A reviewer sees `_masked` on every masked column.
+- **Raised by:** the owner ("`account_name_masked` is a better name"), then ("`customer_id` is good enough, don't
+  over-engineer").
+
+## D15. Business and technical metadata live in dbt, and gate the load
+- **Context:** text-to-SQL is only as good as the names and definitions it is given, and reviewers need lineage.
+- **Decision:** each mart has a description, owner and steward. Each column has a plain-language definition and its
+  `source_table` and `source_column`. All of it is in `schema.yml`, enforced by the load, shown by `dbt docs generate`,
+  and carried in the bundle for the prompt.
+- **Alternatives:** a separate catalogue tool (one more system); documentation only (it drifts).
+- **Consequence:** adding a column means writing its definition. That is the point.
+- **Raised by:** the owner ("foundation to use AI for text-to-SQL").

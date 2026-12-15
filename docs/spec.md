@@ -65,7 +65,8 @@ The service takes SQL from a **SQL source**. Nothing downstream knows or trusts 
 
 - A provider is reached through one OpenAI-compatible endpoint (a hosted model, a local one, or a gateway that fronts
   many models). Another provider is added by configuration, not code.
-- The prompt carries model and column names and their tags. **It never carries data values.**
+- The prompt carries model and column names, their tags and their business definitions from dbt (`description`), which
+  is why names are spelled out and every column is defined. **It never carries data values.**
 - Whatever a source returns is untrusted and goes through the same rules, hold and audit as any other SQL.
 - The audit record names the source, and for a provider its name and model. Keys are never logged or stored.
 - If no provider is configured, or it fails, the service says so and refuses. It does not fall back silently.
@@ -76,16 +77,28 @@ Source: the public Chinook sample (MIT). The customers are fictitious.
 
 | Model | Rows | Keys (identifying) | Personal, masked | Confidential |
 |---|---|---|---|---|
-| dim_customer | 59 | customer_id | first_name, last_name, address, postal_code, phone, fax (redacted); email (hashed) | |
-| fct_invoice | 412 | invoice_id, customer_id | billing_address, billing_postal_code (redacted) | total |
+| dim_customer | 59 | customer_id | first_name_masked, last_name_masked, address_masked, postal_code_masked, phone_masked, fax_masked (redacted); email_masked (hashed) | |
+| fct_invoice | 412 | invoice_id, customer_id | billing_address_masked, billing_postal_code_masked (redacted) | total_amount |
 | fct_invoice_line | 2,240 | invoice_line_id, invoice_id | | unit_price, quantity |
-| fct_sales (derived) | 412 | invoice_id, customer_id | | total |
+| fct_sales (derived) | 412 | invoice_id, customer_id | | total_amount |
 | dim_track | 3,503 | | | |
 | dim_genre | 25 | | | |
 
 All other columns are public. Only the `marts` layer is served; layers and names follow `docs/standards.md`.
 **Guarantees:** every served column has a classification; no raw table is served;
 keys are unique and not null; each invoice has a customer. A build that cannot keep these fails and serves nothing.
+
+### 4.0 Names and metadata
+Names and definitions are part of the data contract, because analysts and the AI model both read them.
+
+| Standard | Rule | Enforced by |
+|---|---|---|
+| names | the source name where it is clear (`customer_id`, `first_name`); renamed only when cryptic or ambiguous (`total` becomes `total_amount`, `name` becomes `track_name`); lower case, no cryptic abbreviations | the load |
+| masked columns | a personal column ends in `_masked` (`email_masked`); no other column does | the `masked_select` macro |
+| business metadata | every mart has a description, a `business_owner` and a `data_steward`; every column has a definition | the load |
+| technical metadata | every column names its `source_table` and `source_column`, so lineage is readable without running anything | the load |
+
+`dbt docs generate` shows all of it. The same text goes into the bundle and, with a provider, into the prompt.
 
 ### 4.1 How dbt and its ecosystem are used
 dbt is the data tool for the whole stage 1. A reviewer should be able to see how it is used to **develop**, to **run in
@@ -121,10 +134,10 @@ stops the load. Pytest does not repeat them; it only proves that a failing check
 |---|---|---|
 | unique and not null | `unique`, `not_null` | every key; required columns |
 | link to the parent | `relationships` | invoice to customer, line to invoice and track, track to genre |
-| reconciliation with the parent | row counts equal the parent layer, and sums of `total`, `unit_price` and `quantity` equal | each `stg_` to its `raw_`; each mart to its `stg_`; `int_` to `stg_` |
+| reconciliation with the parent | row counts equal the parent layer, and sums of `total_amount`, `unit_price` and `quantity` equal | each `stg_` to its `raw_`; each mart to its `stg_`; `int_` to `stg_` |
 | expected size | `expect_table_row_count_to_equal` | every mart |
-| value range | `expect_column_values_to_be_between` | `total`, prices, quantity, track length |
-| format | `expect_column_values_to_match_regex` | hashed email, `sales_month` |
+| value range | `expect_column_values_to_be_between` | `total_amount`, prices, quantity, track length |
+| format | `expect_column_values_to_match_regex` | `email_masked`, `sales_month` |
 | masking worked | `accepted_values` of `***` | every redacted column |
 | shape does not drift | `expect_table_column_count_to_equal` | every mart |
 | no duplicate combination | `dbt_utils.unique_combination_of_columns` | an invoice line per invoice and track |
@@ -143,10 +156,10 @@ Checked in this order; the first that applies is reported.
 | R8 | only `analyst` or `approver` may ask | DENY | role `intern` | APRA CPG 235 |
 | R1 | one statement, read only | DENY | `delete from invoice` | APRA CPS 234 |
 | R2 | only the marts models | DENY | `select * from raw.raw_customer` | Privacy Act APP 11 |
-| R4 | only functions on the allowed list | DENY | `read_csv('/etc/passwd')` | APRA CPS 234 |
+| R4 | only functions on the allowed list (in `rules.cedar`, by the names the analysis reports) | DENY | `read_csv('/etc/passwd')` | APRA CPS 234 |
 | R3 | every column read is tagged | DENY | a column with no tag | APRA CPG 235 |
 | R5 | anything that cannot be checked, or any policy error | DENY | unparsable text | APRA CPS 230 |
-| R6 | any use of a confidential or personal column | NEEDS_APPROVAL | `select sum(total) from fct_invoice` | ASIC REP 798 |
+| R6 | any use of a confidential or personal column | NEEDS_APPROVAL | `select sum(total_amount) from fct_invoice` | ASIC REP 798 |
 | R7 | everything else | ALLOW, row limit | customers per country | APRA CPS 230 |
 
 The related controls are our interpretation, not a compliance claim.
@@ -159,9 +172,9 @@ in the select list, a filter, a join, a group, an order, inside a function, or t
 |---|---|---|
 | `select count(*) from fct_invoice where customer_id = 5` | runs | only public columns |
 | `select billing_country, count(*) from fct_invoice group by billing_country` | runs | only public columns |
-| `select sum(total) from fct_invoice` | held | `total` is confidential |
-| `select email from dim_customer` | held | `email` is personal |
-| `select * from fct_invoice` | held | the star includes `total` and the billing address |
+| `select sum(total_amount) from fct_invoice` | held | `total_amount` is confidential |
+| `select email_masked from dim_customer` | held | the email is personal |
+| `select * from fct_invoice` | held | the star includes `total_amount` and the billing address |
 
 The rule is deliberately simple: one test on the tags, the same answer every time, easy to explain to an auditor. Its
 cost is that totals and revenue questions need a second person. A finer rule that lets `sum`, `avg` and `count`

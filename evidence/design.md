@@ -40,7 +40,7 @@ through environment settings. The rules do not change, because they check the SQ
 | Ask | Outcome |
 |---|---|
 | customers per country (public columns only) | **allow** |
-| total sales by country (touches the confidential `total`) | **ask** a second person |
+| total sales by country (touches the confidential `total_amount`) | **ask** a second person |
 | delete invoices, read a file or a raw table | **refuse** |
 
 ## Four principles

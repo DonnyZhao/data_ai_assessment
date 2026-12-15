@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.1 |
+| Version | 1.2 |
 | Applies to | everything under `dbt/` |
 | Enforced by | `governed_sql.pipeline` (the load fails) and `tests/test_data.py` |
 | Based on | dbt's published project-structure guidance, with one addition: the **masking** rule |
@@ -45,6 +45,24 @@ flowchart LR
 | S12 | every model has `unique` and `not_null` on its key; every marts model reconciles to its parent (row count, and sums of measures) | a layer must account for what it was built from | enforced by the tests that exist; adding them to a new model is reviewed |
 | S13 | data quality is a dbt test in `schema.yml`, never a pytest assertion on data | one place, runs everywhere, ports to the warehouse | reviewed |
 | S14 | packages are pinned in `dbt/packages.yml` and installed by `dbt deps`; prefer a package test to a new macro | less code to own | reviewed |
+
+### Column names and metadata
+Keep it simple: use the source's name when it is already clear. `customer_id` and `first_name` need no `customer_`
+prefix inside the customer table.
+
+| # | Rule | Check |
+|---|---|---|
+| N1 | lower case words joined by `_` | enforced |
+| N2 | no cryptic abbreviations such as `amt`, `qty`, `cust`, `addr`, `num`; `id` is fine | enforced |
+| N3 | no vague name on its own: `total`, `value`, `type`, `amount`; say what it is (`total_amount`) | enforced |
+| N4 | rename only a cryptic name, a unit (`milliseconds` becomes `duration_milliseconds`), or a name that clashes when tables are joined (`name` becomes `track_name`, `genre_name`) | reviewed |
+| N5 | a personal column ends in `_masked` (`email_masked`, `first_name_masked`) and no other column does | enforced |
+| N6 | the rename happens once, in staging, as a plain SQL alias; raw tables keep the source's names | reviewed |
+| M1 | every mart has a `description`, a `business_owner` and a `data_steward` | enforced |
+| M2 | every mart column has a business definition in plain words (`description`) | enforced |
+| M3 | every mart column names its `source_table` and `source_column`, the technical lineage | enforced |
+
+Staging lists its columns, so a column added upstream is not exposed until someone stages, defines and tags it.
 
 "Reviewed" means a human checks it in the pull request. The pull request checklist is in section 4.
 

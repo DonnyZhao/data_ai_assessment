@@ -4,7 +4,7 @@ Run with `./verify.sh`, or `pytest` for the tests alone.
 
 | Test | Proves | Criterion |
 |---|---|---|
-| `test_data.py::test_personal_data_is_masked` | names, email and addresses are masked; 59 customers | A2, masking only |
+| `test_data.py::test_personal_data_is_masked` | names, email and addresses are masked, and named with `_masked`; 59 customers | A2, masking only |
 | `test_data.py::test_served_database_holds_only_masked_data` | only the marts schema is served | supports A4 |
 | `test_data.py::test_naming_and_layering_standard_is_enforced` | six breaches of `docs/standards.md` each fail the load | S1 to S5 |
 | `test_data.py::test_bad_data_fails_the_load` | a negative total, zero quantity, orphan line or orphan genre each stops the load | A9, data quality |
@@ -16,7 +16,9 @@ Run with `./verify.sh`, or `pytest` for the tests alone.
 | `test_data.py::test_each_rule_carries_its_control` | every rule reaches the service with its control | part of A14 |
 | `test_data.py::test_a_rule_naming_an_unknown_control_fails_the_build` | a missing control stops the load | A16 |
 | `test_config.py` | defaults, `.env.local` precedence, bad values, the key never printed, file permissions | A13, part of A19 |
+| `test_policy.py` | every rule has a refused or held example; order of rules; 32 allowed functions; broken rules fail closed; names its control; query text never reaches Cedar | A1, A3-A6, A11, A14 |
 | `test_analysis.py` | writes, hidden tables, file functions, uncheckable SQL and the sensitive columns a query touches are detected | facts for A3-A6 |
-| dbt tests in `dbt/` | unique and non-null keys, invoice to customer link, row counts | |
+| `test_data.py` standards tests | a badly named column, a missing definition or owner, a personal column without `_masked` each fail the load | N1-N5, M1-M3 |
+| dbt tests in `dbt/` | keys, links, ranges, reconciliation with parent tables, masks | data quality |
 
-The facts exist, but no rule decides on them yet, so A1, A3-A8 and A11-A15 are not met.
+A decision can now be made, but nothing yet runs the query, records it or holds it, so A1, A7-A8 and A12-A15 are not met.

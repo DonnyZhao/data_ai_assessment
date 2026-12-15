@@ -57,7 +57,7 @@ cd dbt && dbt seed && dbt run && dbt test && cd ..
 See the masked data after a build:
 
 ```bash
-python -c "import duckdb; print(duckdb.connect('var/serving.duckdb', read_only=True).sql('select customer_id, first_name, country from marts.dim_customer limit 3'))"
+python -c "import duckdb; print(duckdb.connect('var/serving.duckdb', read_only=True).sql('select customer_id, first_name_masked, country from marts.dim_customer limit 3'))"
 ```
 
 ## Settings

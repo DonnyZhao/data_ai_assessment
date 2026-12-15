@@ -42,6 +42,8 @@ Each step has its own files, command and check.
 | 1.8 | rules name controls by id; a missing id fails the build (A16) | `policy_controls.csv`, `seeds/schema.yml`, `pipeline.py` | `./verify.sh` | an unknown control fails the load | done |
 | 1.9 | **added after review:** dbt layers and naming standard, enforced by the load | `docs/standards.md`, `models/{staging,intermediate,marts}/`, `pipeline.py` | `./verify.sh` | a wrongly named or mislayered model fails the load | done |
 | 1.10 | **added after review:** data quality as dbt tests: not null, unique, links, ranges, mask checks, reconciliation with parent tables; packages `dbt_utils` and `dbt_expectations` from `packages.yml` | `schema.yml` files, `dbt/tests/generic/`, `dbt/packages.yml`, `verify.sh` | `cd dbt && dbt deps && dbt build` | 108 dbt tests pass; each kind of bad data fails the load | done |
+| 1.11 | **added after review:** clear names kept simple (`total_amount`, `track_name`), a `_masked` suffix on personal columns; renamed as SQL aliases in dbt staging; enforced by the load | `models/staging/*.sql`, `macros/masked_select.sql`, `pipeline.py` | `./verify.sh` | a cryptic name or a wrong `_masked` fails the load | built, to review |
+| 1.12 | **added after review:** technical and business metadata in dbt: definitions, owner, steward, source table and column; carried in the bundle for text-to-SQL | `models/marts/schema.yml`, `pipeline.py` | `./verify.sh` | a mart or column without its metadata fails the load | built, to review |
 
 Run `dbt` commands from the `dbt/` folder with the virtualenv active; `dbt seed` comes first. They write the build
 database only. **Queries see changes after `python -m governed_sql.pipeline`**, run from the root, which does 1.1 to 1.7.
@@ -53,7 +55,7 @@ database only. **Queries see changes after `python -m governed_sql.pipeline`**, 
 | Step | What | Files | Check | Criteria | State |
 |---|---|---|---|---|---|
 | 2.1 | SQL analysis | `analysis.py` | `tests/test_analysis.py` | facts for A3-A6 | built early, to review |
-| 2.2 | rules R1-R5, R7, R8 in Cedar | `rules.cedar`, `policy.py` | each rule has a refused example | A3-A5, A11, A14 | to do |
+| 2.2 | rules R1-R5, R7, R8 in Cedar, and R6 | `rules.cedar`, `policy.py` | each rule has a refused or held example | A3-A6, A11, A14 | built, to review |
 | 2.3 | audit log | `store.py` | an edited record is detected | A8 | to do |
 | 2.4 | read-only run, one entry point | `executor.py`, `service.py` | audit not reachable by query | A1, A2, A15 | to do |
 | 2.5 | saved questions, command line, demo | `examples/`, `cli.py` | `python -m governed_sql.cli demo` answers one, refuses one | A1, A17 | to do |
