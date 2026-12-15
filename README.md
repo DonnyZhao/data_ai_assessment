@@ -9,8 +9,8 @@ data, then allows it, refuses it or asks a second person, and records the outcom
 | Stage | What it does | State |
 |---|---|---|
 | 1. Load | sample and policy data into DuckDB, masked by dbt column tags | **works** |
-| 2. Ask | a saved AI-written query answers a question | not built |
-| 3. Govern | rules, approval, audit log | not built |
+| 2. Ask | a saved question runs through one service: Cedar rules decide, the read-only executor runs, the audit chain records | **works** (`demo`) |
+| 3. Govern | a held question can be approved by a second person | not built |
 
 ## Run it
 Needs Python 3.11 or later (3.12 used here). No key or account. Run from the repository root.
@@ -42,7 +42,19 @@ Load the data and publish the marts-only database:
 python -m governed_sql.pipeline
 ```
 
-Run every check, as CI does:
+Try it: one question answered, one held for a person, one refused, and the audit chain checked:
+
+```bash
+python -m governed_sql.cli demo
+```
+
+```bash
+python -m governed_sql.cli verify-audit
+```
+
+Other commands: `list` shows the saved questions, `ask <id>` runs one, `sql "<SQL>"` runs any text through the same rules.
+
+Run every check, as CI does (`./verify.sh fast` skips the 28 slow tests that rebuild a broken copy of the dbt project):
 
 ```bash
 ./verify.sh
