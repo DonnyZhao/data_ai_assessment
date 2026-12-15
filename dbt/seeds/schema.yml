@@ -1,0 +1,15 @@
+# Every rule must name a control that exists in the exported policy reference (A16).
+version: 2
+seeds:
+  - name: ai_policy_reference
+    description: Controls exported from the owner's AI governance catalogue.
+    columns:
+      - {name: control_id, data_tests: [unique, not_null]}
+  - name: policy_controls
+    description: Our rules, each with its outcome, reason and related control.
+    columns:
+      - {name: rule_id, data_tests: [unique, not_null]}
+      - name: control_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('ai_policy_reference'), field: control_id}}

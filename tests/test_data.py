@@ -1,4 +1,5 @@
 """Load stage: A2 (masking), A9 (untagged column fails), and no raw data in what is served (A4)."""
+import json
 from pathlib import Path
 
 import duckdb
@@ -51,5 +52,25 @@ def test_build_fails_closed(project: Path, tmp_path: Path, break_it, message: st
     settings = Settings(state_dir=tmp_path / "state")
     break_it(project)
     with pytest.raises(BuildError, match=message):
+        build(settings, project)
+    assert not settings.bundle.exists()
+
+
+def test_each_rule_carries_its_control(built: Settings) -> None:
+    controls = json.loads(built.bundle.read_text(encoding="utf-8"))["controls"]
+    assert sorted(controls) == [f"R{n}" for n in range(1, 9)]
+    assert controls["R2"]["control_id"] == "APP.11"
+    assert controls["R2"]["framework_code"] == "AU_PRIVACY_APPS"
+    assert all(c["control_name"] and c["source_url"] for c in controls.values())
+
+
+def test_a_rule_naming_an_unknown_control_fails_the_build(project: Path, tmp_path: Path) -> None:
+    """A16."""
+    seed = project / "seeds" / "policy_controls.csv"
+    text = seed.read_text(encoding="utf-8")
+    assert "APP.11" in text
+    seed.write_text(text.replace("APP.11", "APP.99"), encoding="utf-8")
+    settings = Settings(state_dir=tmp_path / "state")
+    with pytest.raises(BuildError, match="relationships_policy_controls_control_id"):
         build(settings, project)
     assert not settings.bundle.exists()

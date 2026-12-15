@@ -67,7 +67,11 @@ def _publish(settings: Settings, manifest: dict[str, dict[str, dict[str, object]
             if untagged or actual != set(columns):
                 wrong = untagged or sorted(actual ^ set(columns))
                 raise BuildError(f"Untagged or mismatched columns in {view}: {wrong}")
-        cursor = con.execute("select * from build.policy.policy_controls order by rule_id")
+        cursor = con.execute(
+            "select p.*, r.framework_code, r.framework_name, r.control_name, r.source_url "
+            "from build.policy.policy_controls as p "
+            "join build.policy.ai_policy_reference as r using (control_id) order by p.rule_id"
+        )
         names = [d[0] for d in cursor.description or []]
         controls = {row[0]: dict(zip(names, row, strict=True)) for row in cursor.fetchall()}
     finally:
