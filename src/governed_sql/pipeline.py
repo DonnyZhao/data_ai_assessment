@@ -4,6 +4,7 @@ Fail closed: the old bundle is removed first, so a failed build leaves nothing t
 """
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -34,9 +35,12 @@ def build(settings: Settings, project: Path = ROOT / "dbt") -> None:
         raise BuildError(result.stdout + result.stderr)
     manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
     _check_standards(manifest)
+    _check_column_names(settings.build_db)
     _publish(settings, manifest)
 
 
+CRYPTIC = {"amt", "qty", "num", "nbr", "cust", "addr", "tel", "dt", "ts", "cd", "desc", "pct", "tot", "flg"}
+VAGUE = {"total", "value", "data", "type", "amount", "number", "code"}  # alone, they do not say what they are
 LAYERS = {  # schema -> (allowed name prefixes, article and label, schemas it may read)
     "staging": (("stg_",), "a staging", "raw seeds", {"raw"}),
     "intermediate": (("int_",), "an intermediate", "staging or intermediate", {"staging", "intermediate"}),
@@ -68,6 +72,51 @@ def _check_standards(manifest: dict[str, dict[str, dict[str, Any]]]) -> None:
                 problems.append(f"{name}: {label} model may only read {reads} (it reads {parent['name']})")
     if problems:
         raise BuildError("Naming and layering standard broken: " + "; ".join(sorted(set(problems))))
+    _check_metadata(nodes)
+
+
+def _check_metadata(nodes: dict[str, dict[str, Any]]) -> None:
+    """Every mart has a description, an owner and a steward; every column a definition and its source."""
+    problems: list[str] = []
+    for node in nodes.values():
+        if node["resource_type"] != "model" or node["schema"] != "marts":
+            continue
+        name = node["name"]
+        meta = node.get("config", {}).get("meta") or node.get("meta") or {}
+        if not node.get("description"):
+            problems.append(f"{name}: needs a description")
+        for key in ("business_owner", "data_steward"):
+            if not meta.get(key):
+                problems.append(f"{name}: needs a {key}")
+        for column_name, column in node["columns"].items():
+            column_meta = column.get("config", {}).get("meta") or column.get("meta") or {}
+            if not column.get("description"):
+                problems.append(f"{name}.{column_name}: needs a business definition")
+            if not (column_meta.get("source_table") and column_meta.get("source_column")):
+                problems.append(f"{name}.{column_name}: needs a source_table and source_column")
+    if problems:
+        raise BuildError("Metadata standard broken: " + "; ".join(sorted(problems)))
+
+
+def _check_column_names(build_db: Path) -> None:
+    """Readable names: lower case words joined by underscores, no cryptic abbreviations, nothing vague."""
+    con = duckdb.connect(str(build_db), read_only=True)
+    try:
+        rows = con.execute(
+            "select table_schema, table_name, column_name from information_schema.columns "
+            "where table_schema in ('staging', 'intermediate', 'marts')").fetchall()
+    finally:
+        con.close()
+    problems = []
+    for schema, table, column in rows:
+        if not re.fullmatch(r"[a-z][a-z0-9]*(_[a-z0-9]+)*", column):
+            problems.append(f"{schema}.{table}.{column}: use lower case words joined by _")
+        elif CRYPTIC & set(column.split("_")):
+            problems.append(f"{schema}.{table}.{column}: spell the word out, it is an abbreviation")
+        elif column in VAGUE:
+            problems.append(f"{schema}.{table}.{column}: say what it is, for example total_amount")
+    if problems:
+        raise BuildError("Column naming standard broken: " + "; ".join(sorted(problems)))
 
 
 def _tags(manifest: dict[str, dict[str, dict[str, object]]]) -> dict[str, dict[str, dict[str, object]]]:
@@ -79,7 +128,8 @@ def _tags(manifest: dict[str, dict[str, dict[str, object]]]) -> dict[str, dict[s
         for name, column in node["columns"].items():  # type: ignore[attr-defined]
             meta = column.get("config", {}).get("meta") or column.get("meta") or {}
             columns[name.lower()] = {"classification": meta.get("classification"),
-                                     "entity_key": bool(meta.get("entity_key"))}
+                                     "entity_key": bool(meta.get("entity_key")),
+                                     "description": column.get("description", "")}
         views[f"marts.{node['name']}"] = columns
     return views
 

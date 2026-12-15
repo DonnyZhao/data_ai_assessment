@@ -14,9 +14,10 @@ from governed_sql.pipeline import BuildError, build
 def test_personal_data_is_masked(built: Settings) -> None:
     con = duckdb.connect(str(built.serving_db), read_only=True)
     assert con.execute("select count(*) from marts.dim_customer").fetchone() == (59,)
-    assert con.execute("select count(*) from marts.dim_customer where email like '%@%'").fetchone() == (0,)
-    assert con.execute("select distinct first_name, last_name from marts.dim_customer").fetchall() == [("***", "***")]
-    assert con.execute("select count(*) from marts.fct_invoice where billing_address <> '***'").fetchone() == (0,)
+    emails = "select count(*) from marts.dim_customer where email_masked like '%@%'"
+    assert con.execute(emails).fetchone() == (0,)
+    assert con.execute("select distinct first_name_masked, last_name_masked from marts.dim_customer").fetchall() == [("***", "***")]
+    assert con.execute("select count(*) from marts.fct_invoice where billing_address_masked <> '***'").fetchone() == (0,)
 
 
 def test_served_database_holds_only_masked_data(built: Settings) -> None:
@@ -26,28 +27,29 @@ def test_served_database_holds_only_masked_data(built: Settings) -> None:
 
 
 def break_seed(project: Path) -> None:
-    seed = project / "seeds" / "raw_genre.csv"
-    header, *rows = seed.read_text(encoding="utf-8").splitlines()
-    seed.write_text("\n".join([f"{header},secret", *(f"{r},x" for r in rows)]) + "\n", encoding="utf-8")
+    """A column added to a staging model but never tagged."""
+    model = project / "models" / "staging" / "stg_genre.sql"
+    model.write_text(model.read_text(encoding="utf-8").replace("name as genre_name", "name as genre_name,\n    'x' as secret_value"),
+                     encoding="utf-8")
 
 
 def break_tag(project: Path) -> None:
     schema = project / "models" / "marts" / "schema.yml"
     text = schema.read_text(encoding="utf-8")
-    old = "{name: email, config: {meta: {classification: personal, masking: hash}}"
+    old = "classification: personal, masking: hash, source_table: stg_customer, source_column: email"
     assert old in text
-    schema.write_text(text.replace(old, "{name: email", 1), encoding="utf-8")
+    schema.write_text(text.replace(old, old.replace(", masking: hash", ""), 1), encoding="utf-8")
 
 
 def break_derived_model(project: Path) -> None:
     model = project / "models" / "intermediate" / "int_invoice_customer.sql"
-    model.write_text(model.read_text(encoding="utf-8").replace("i.total\n", "i.total,\n    1 as surprise\n"),
+    model.write_text(model.read_text(encoding="utf-8").replace("i.total_amount\n", "i.total_amount,\n    1 as surprise\n"),
                      encoding="utf-8")
 
 
 @pytest.mark.parametrize(("break_it", "message"), [
-    (break_seed, "Untagged column: dim_genre.secret"),
-    (break_tag, "Missing or invalid tag: dim_customer.email"),
+    (break_seed, "Untagged column: dim_genre.secret_value"),
+    (break_tag, "Missing or invalid tag: dim_customer.email_masked"),
     (break_derived_model, "Untagged column: fct_sales.surprise"),
 ])
 def test_build_fails_closed(project: Path, tmp_path: Path, break_it, message: str) -> None:  # type: ignore[no-untyped-def]
@@ -165,3 +167,73 @@ def test_a_duplicated_invoice_line_fails_a_package_test(project: Path, tmp_path:
         csv.writer(handle).writerows(rows)
     with pytest.raises(BuildError, match="unique_combination_of_columns"):
         build(Settings(state_dir=tmp_path / "state"), project)
+
+
+@pytest.mark.parametrize(("column", "reason"), [
+    ("cust_id", "an abbreviation"), ("total", "a single word"), ("amt_paid", "an abbreviation"),
+    ("Invoice Total", "not lower snake case"),
+])
+def test_a_badly_named_column_fails_the_load(project: Path, tmp_path: Path, column: str, reason: str) -> None:
+    """The column naming standard: spelled out, at least two words, lower snake case, no abbreviations."""
+    add_model(project, "staging", "stg_badly_named", f'select 1 as "{column}" from {{{{ ref(\'raw_genre\') }}}}')
+    with pytest.raises(BuildError, match="Column naming standard broken"):
+        build(Settings(state_dir=tmp_path / "state"), project)
+
+
+def test_personal_columns_end_in_masked_and_no_other_column_does(built: Settings) -> None:
+    con = duckdb.connect(str(built.serving_db), read_only=True)
+    columns = {(t, c) for t, c in con.execute(
+        "select table_name, column_name from information_schema.columns where table_schema = 'marts'").fetchall()}
+    assert ("dim_customer", "email_masked") in columns
+    assert ("fct_invoice", "billing_address_masked") in columns
+    assert ("fct_invoice", "total_amount") in columns
+    masked = {c for _, c in columns if c.endswith("_masked")}
+    assert len(masked) == 9  # seven customer columns and two billing columns
+
+
+def test_a_personal_column_without_the_masked_suffix_fails_the_build(project: Path, tmp_path: Path) -> None:
+    schema = project / "models" / "marts" / "schema.yml"
+    text = schema.read_text(encoding="utf-8")
+    assert "phone_masked" in text
+    schema.write_text(text.replace("phone_masked", "phone"), encoding="utf-8")
+    with pytest.raises(BuildError, match="must end with _masked"):
+        build(Settings(state_dir=tmp_path / "state"), project)
+
+
+def drop_text(project: Path, old: str) -> None:
+    schema = project / "models" / "marts" / "schema.yml"
+    text = schema.read_text(encoding="utf-8")
+    assert old in text
+    schema.write_text(text.replace(old, "", 1), encoding="utf-8")
+
+
+@pytest.mark.parametrize(("old", "message"), [
+    ('        description: "The title of the track."\n', "dim_track.track_name: needs a business definition"),
+    ('    description: "Product categories: one row per genre."\n', "dim_genre: needs a description"),
+    ("business_owner: Product Management, ", "dim_genre: needs a business_owner"),
+    ("source_table: stg_genre, source_column: genre_name",
+     "dim_genre.genre_name: needs a source_table and source_column"),
+])
+def test_a_mart_without_its_business_and_technical_metadata_fails_the_load(
+        project: Path, tmp_path: Path, old: str, message: str) -> None:
+    """The metadata standard: every mart has an owner and steward; every column a definition and its source."""
+    if "source_table: stg_genre" in old:
+        schema = project / "models" / "marts" / "schema.yml"
+        text = schema.read_text(encoding="utf-8")
+        assert old in text
+        schema.write_text(text.replace(", " + old, "").replace(old, ""), encoding="utf-8")
+    else:
+        drop_text(project, old)
+    with pytest.raises(BuildError, match=message):
+        build(Settings(state_dir=tmp_path / "state"), project)
+
+
+def test_a_new_source_column_is_not_exposed_until_it_is_staged_and_tagged(project: Path, tmp_path: Path) -> None:
+    """Staging lists its columns, so a column added upstream is invisible downstream by default."""
+    seed = project / "seeds" / "raw_genre.csv"
+    header, *rows = seed.read_text(encoding="utf-8").splitlines()
+    seed.write_text("\n".join([f"{header},secret", *(f"{r},x" for r in rows)]) + "\n", encoding="utf-8")
+    settings = Settings(state_dir=tmp_path / "state")
+    build(settings, project)
+    con = duckdb.connect(str(settings.serving_db), read_only=True)
+    assert [r[0] for r in con.execute("describe marts.dim_genre").fetchall()] == ["genre_id", "genre_name"]

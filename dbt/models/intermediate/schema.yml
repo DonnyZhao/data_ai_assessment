@@ -6,4 +6,5 @@ models:
     data_tests: [{expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}}]
     columns:
       - {name: invoice_id, data_tests: [unique, not_null]}
-      - {name: total, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice'), compare_column: total}}}]}
+      - name: total_amount
+        data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice'), compare_column: total_amount}}}]

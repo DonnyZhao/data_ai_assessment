@@ -24,10 +24,10 @@ No bank, customer or staff data is used. Customers stand in for customers, invoi
 
 | Table | Rows | Personal (masked; approval if used) | Confidential (approval if used) |
 |---|---|---|---|
-| dim_customer | 59 | name, email, phone, fax, address, postal code | |
-| fct_invoice | 412 | billing address and postal code | total |
-| fct_invoice_line | 2,240 | | unit price, quantity |
-| fct_sales (derived) | 412 | | total |
+| dim_customer | 59 | `first_name_masked`, `last_name_masked`, `email_masked`, phone, fax, address, postal code (all `_masked`) | |
+| fct_invoice | 412 | `billing_address_masked`, `billing_postal_code_masked` | `total_amount` |
+| fct_invoice_line | 2,240 | | `unit_price`, `quantity` |
+| fct_sales (derived) | 412 | | `total_amount` |
 | dim_track | 3,503 | | |
 | dim_genre | 25 | | |
 

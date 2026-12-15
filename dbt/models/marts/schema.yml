@@ -1,67 +1,233 @@
-# Marts: the only layer queries may read. Column tags are the policy source; every column needs a classification.
+# Marts: the only layer queries may read.
+# Each column carries: a business definition (description), its classification (the policy source), and its technical
+# lineage (source_table, source_column). Each model carries a business owner and a data steward.
+# A personal column is named with the suffix _masked, so a masked column is visible in every query.
 version: 2
 models:
   - name: dim_customer
-    description: One row per customer.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 59}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_customer')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 13}}}]
+    description: "One row per customer. Personal details are masked."
+    config: {meta: {business_owner: Customer Operations, data_steward: Data Governance Office}}
+    data_tests:
+      - dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 13}}
+      - expect_table_row_count_to_equal: {arguments: {value: 59}}
+      - expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_customer')}}
     columns:
-      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
-      - {name: first_name, config: {meta: {classification: personal, masking: redact}}, data_tests: [not_null, {accepted_values: {arguments: {values: ['***']}}}]}
-      - {name: last_name, config: {meta: {classification: personal, masking: redact}}, data_tests: [not_null, {accepted_values: {arguments: {values: ['***']}}}]}
-      - {name: company, config: {meta: {classification: public}}}
-      - {name: address, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
-      - {name: city, config: {meta: {classification: public}}, data_tests: [not_null]}
-      - {name: state, config: {meta: {classification: public}}}
-      - {name: country, config: {meta: {classification: public}}, data_tests: [not_null]}
-      - {name: postal_code, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
-      - {name: phone, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
-      - {name: fax, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
-      - {name: email, config: {meta: {classification: personal, masking: hash}}, data_tests: [not_null, {expect_column_values_to_match_regex: {arguments: {regex: '^[0-9a-f]{64}$'}}}]}
-      - {name: support_rep_id, config: {meta: {classification: public}}}
+      - name: customer_id
+        description: "The number that uniquely identifies a customer."
+        config: {meta: {classification: public, entity_key: true, source_table: stg_customer, source_column: customer_id}}
+        data_tests: [unique, not_null]
+      - name: first_name_masked
+        description: "The customer's given name, hidden."
+        config: {meta: {classification: personal, masking: redact, source_table: stg_customer, source_column: first_name}}
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['***']}}}]
+      - name: last_name_masked
+        description: "The customer's family name, hidden."
+        config: {meta: {classification: personal, masking: redact, source_table: stg_customer, source_column: last_name}}
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['***']}}}]
+      - name: company
+        description: "The company the customer works for, if any."
+        config: {meta: {classification: public, source_table: stg_customer, source_column: company}}
+      - name: address_masked
+        description: "The street address of the customer, hidden."
+        config: {meta: {classification: personal, masking: redact, source_table: stg_customer, source_column: address}}
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['***']}}}]
+      - name: city
+        description: "The city where the customer lives."
+        config: {meta: {classification: public, source_table: stg_customer, source_column: city}}
+        data_tests: [not_null]
+      - name: state
+        description: "The state or region where the customer lives, if any."
+        config: {meta: {classification: public, source_table: stg_customer, source_column: state}}
+      - name: country
+        description: "The country where the customer lives."
+        config: {meta: {classification: public, source_table: stg_customer, source_column: country}}
+        data_tests: [not_null]
+      - name: postal_code_masked
+        description: "The postal code of the customer's address, hidden."
+        config: {meta: {classification: personal, masking: redact, source_table: stg_customer, source_column: postal_code}}
+        data_tests: [{accepted_values: {arguments: {values: ['***']}}}]
+      - name: phone_masked
+        description: "The customer's telephone number, hidden."
+        config: {meta: {classification: personal, masking: redact, source_table: stg_customer, source_column: phone}}
+        data_tests: [{accepted_values: {arguments: {values: ['***']}}}]
+      - name: fax_masked
+        description: "The customer's fax number, hidden."
+        config: {meta: {classification: personal, masking: redact, source_table: stg_customer, source_column: fax}}
+        data_tests: [{accepted_values: {arguments: {values: ['***']}}}]
+      - name: email_masked
+        description: "The customer's email address, shown only as a one-way hash."
+        config: {meta: {classification: personal, masking: hash, source_table: stg_customer, source_column: email}}
+        data_tests: [not_null, {expect_column_values_to_match_regex: {arguments: {regex: '^[0-9a-f]{64}$'}}}]
+      - name: support_rep_id
+        description: "The employee who looks after this customer."
+        config: {meta: {classification: public, source_table: stg_customer, source_column: support_rep_id}}
+
   - name: fct_invoice
-    description: One row per sale.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 412}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 9}}}]
+    description: "One row per sale (invoice). Billing details are masked."
+    config: {meta: {business_owner: Sales Operations, data_steward: Data Governance Office}}
+    data_tests:
+      - dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 9}}
+      - expect_table_row_count_to_equal: {arguments: {value: 412}}
+      - expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}
     columns:
-      - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
-      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null, {dbt_expectations.expect_column_distinct_count_to_equal_other_table: {arguments: {compare_model: ref('dim_customer'), compare_column_name: customer_id}}}, {relationships: {arguments: {to: ref('dim_customer'), field: customer_id}}}]}
-      - {name: invoice_date, config: {meta: {classification: public}}, data_tests: [not_null]}
-      - {name: billing_address, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
-      - {name: billing_city, config: {meta: {classification: public}}}
-      - {name: billing_state, config: {meta: {classification: public}}}
-      - {name: billing_country, config: {meta: {classification: public}}, data_tests: [not_null]}
-      - {name: billing_postal_code, config: {meta: {classification: personal, masking: redact}}, data_tests: [{accepted_values: {arguments: {values: ['***']}}}]}
-      - {name: total, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice'), compare_column: total}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 1000}}}]}
+      - name: invoice_id
+        description: "The number that uniquely identifies an invoice, which is one sale."
+        config: {meta: {classification: public, entity_key: true, source_table: stg_invoice, source_column: invoice_id}}
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "The customer who made the purchase."
+        config: {meta: {classification: public, entity_key: true, source_table: stg_invoice, source_column: customer_id}}
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_customer'), field: customer_id}}
+          - dbt_expectations.expect_column_distinct_count_to_equal_other_table: {arguments: {compare_model: ref('dim_customer'), compare_column_name: customer_id}}
+      - name: invoice_date
+        description: "The date and time the sale was made."
+        config: {meta: {classification: public, source_table: stg_invoice, source_column: invoice_date}}
+        data_tests: [not_null]
+      - name: billing_address_masked
+        description: "The street address the invoice was sent to, hidden."
+        config: {meta: {classification: personal, masking: redact, source_table: stg_invoice, source_column: billing_address}}
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['***']}}}]
+      - name: billing_city
+        description: "The city of the billing address."
+        config: {meta: {classification: public, source_table: stg_invoice, source_column: billing_city}}
+      - name: billing_state
+        description: "The state or region of the billing address, if any."
+        config: {meta: {classification: public, source_table: stg_invoice, source_column: billing_state}}
+      - name: billing_country
+        description: "The country of the billing address."
+        config: {meta: {classification: public, source_table: stg_invoice, source_column: billing_country}}
+        data_tests: [not_null]
+      - name: billing_postal_code_masked
+        description: "The postal code of the billing address, hidden."
+        config: {meta: {classification: personal, masking: redact, source_table: stg_invoice, source_column: billing_postal_code}}
+        data_tests: [{accepted_values: {arguments: {values: ['***']}}}]
+      - name: total_amount
+        description: "The amount charged on the invoice, in dollars. Confidential."
+        config: {meta: {classification: confidential, source_table: stg_invoice, source_column: total_amount}}
+        data_tests:
+          - not_null
+          - expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 1000}}
+          - expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice'), compare_column: total_amount}}
+
   - name: fct_invoice_line
-    description: One row per item sold.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 2240}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 5}}}, {dbt_utils.unique_combination_of_columns: {arguments: {combination_of_columns: [invoice_id, track_id]}}}]
+    description: "One row per item sold on an invoice."
+    config: {meta: {business_owner: Sales Operations, data_steward: Data Governance Office}}
+    data_tests:
+      - dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 5}}
+      - dbt_utils.unique_combination_of_columns: {arguments: {combination_of_columns: [invoice_id, track_id]}}
+      - expect_table_row_count_to_equal: {arguments: {value: 2240}}
+      - expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line')}}
     columns:
-      - {name: invoice_line_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
-      - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null]}
-      - {name: track_id, config: {meta: {classification: public}}, data_tests: [not_null]}
-      - {name: unit_price, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line'), compare_column: unit_price}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 100}}}]}
-      - {name: quantity, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line'), compare_column: quantity}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 1, max_value: 1000}}}]}
+      - name: invoice_line_id
+        description: "The number that uniquely identifies one item on an invoice."
+        config: {meta: {classification: public, entity_key: true, source_table: stg_invoice_line, source_column: invoice_line_id}}
+        data_tests: [unique, not_null]
+      - name: invoice_id
+        description: "The invoice this item belongs to."
+        config: {meta: {classification: public, entity_key: true, source_table: stg_invoice_line, source_column: invoice_id}}
+        data_tests: [not_null]
+      - name: track_id
+        description: "The track that was sold."
+        config: {meta: {classification: public, source_table: stg_invoice_line, source_column: track_id}}
+        data_tests: [not_null]
+      - name: unit_price
+        description: "The price of one unit, in dollars. Confidential."
+        config: {meta: {classification: confidential, source_table: stg_invoice_line, source_column: unit_price}}
+        data_tests:
+          - not_null
+          - expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 100}}
+          - expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line'), compare_column: unit_price}}
+      - name: quantity
+        description: "How many units of the track were sold on this line. Confidential."
+        config: {meta: {classification: confidential, source_table: stg_invoice_line, source_column: quantity}}
+        data_tests:
+          - not_null
+          - expect_column_values_to_be_between: {arguments: {min_value: 1, max_value: 1000}}
+          - expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice_line'), compare_column: quantity}}
+
   - name: dim_track
-    description: Product catalogue.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 3503}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_track')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 6}}}]
+    description: "Product catalogue: one row per track."
+    config: {meta: {business_owner: Product Management, data_steward: Data Governance Office}}
+    data_tests:
+      - dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 6}}
+      - expect_table_row_count_to_equal: {arguments: {value: 3503}}
+      - expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_track')}}
     columns:
-      - {name: track_id, config: {meta: {classification: public}}, data_tests: [unique, not_null]}
-      - {name: name, config: {meta: {classification: public}}, data_tests: [not_null]}
-      - {name: genre_id, config: {meta: {classification: public}}, data_tests: [not_null]}
-      - {name: composer, config: {meta: {classification: public}}}
-      - {name: milliseconds, config: {meta: {classification: public}}, data_tests: [not_null, {expect_column_values_to_be_between: {arguments: {min_value: 1, max_value: 10000000}}}]}
-      - {name: unit_price, config: {meta: {classification: public}}, data_tests: [not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 100}}}]}
+      - name: track_id
+        description: "The number that uniquely identifies a track."
+        config: {meta: {classification: public, source_table: stg_track, source_column: track_id}}
+        data_tests: [unique, not_null]
+      - name: track_name
+        description: "The title of the track."
+        config: {meta: {classification: public, source_table: stg_track, source_column: track_name}}
+        data_tests: [not_null]
+      - name: genre_id
+        description: "The genre the track belongs to."
+        config: {meta: {classification: public, source_table: stg_track, source_column: genre_id}}
+        data_tests: [not_null]
+      - name: composer
+        description: "The people who composed the track, if known."
+        config: {meta: {classification: public, source_table: stg_track, source_column: composer}}
+      - name: duration_milliseconds
+        description: "The length of the track in milliseconds."
+        config: {meta: {classification: public, source_table: stg_track, source_column: duration_milliseconds}}
+        data_tests:
+          - not_null
+          - expect_column_values_to_be_between: {arguments: {min_value: 1, max_value: 10000000}}
+      - name: unit_price
+        description: "The list price of one unit of the track, in dollars."
+        config: {meta: {classification: public, source_table: stg_track, source_column: unit_price}}
+        data_tests:
+          - not_null
+          - expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 100}}
+
   - name: dim_genre
-    description: Product categories.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 25}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_genre')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 2}}}]
+    description: "Product categories: one row per genre."
+    config: {meta: {business_owner: Product Management, data_steward: Data Governance Office}}
+    data_tests:
+      - dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 2}}
+      - expect_table_row_count_to_equal: {arguments: {value: 25}}
+      - expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_genre')}}
     columns:
-      - {name: genre_id, config: {meta: {classification: public}}, data_tests: [unique, not_null]}
-      - {name: name, config: {meta: {classification: public}}, data_tests: [not_null]}
+      - name: genre_id
+        description: "The number that uniquely identifies a genre."
+        config: {meta: {classification: public, source_table: stg_genre, source_column: genre_id}}
+        data_tests: [unique, not_null]
+      - name: genre_name
+        description: "The name of the genre, such as Rock or Jazz."
+        config: {meta: {classification: public, source_table: stg_genre, source_column: genre_name}}
+        data_tests: [not_null]
+
   - name: fct_sales
-    description: Sales with month and country, for reporting.
-    data_tests: [{expect_table_row_count_to_equal: {arguments: {value: 412}}}, {expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}}, {dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 5}}}]
+    description: "Sales with month and customer country, for reporting."
+    config: {meta: {business_owner: Sales Operations, data_steward: Data Governance Office}}
+    data_tests:
+      - dbt_expectations.expect_table_column_count_to_equal: {arguments: {value: 5}}
+      - expect_table_row_count_to_equal: {arguments: {value: 412}}
+      - expect_table_row_count_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice')}}
     columns:
-      - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
-      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null]}
-      - {name: sales_month, config: {meta: {classification: public}}, data_tests: [not_null, {expect_column_values_to_match_regex: {arguments: {regex: '^[0-9]{4}-[0-9]{2}$'}}}]}
-      - {name: country, config: {meta: {classification: public}}, data_tests: [not_null]}
-      - {name: total, config: {meta: {classification: confidential}}, data_tests: [{expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice'), compare_column: total}}}, not_null, {expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 1000}}}]}
+      - name: invoice_id
+        description: "The number that uniquely identifies an invoice, which is one sale."
+        config: {meta: {classification: public, entity_key: true, source_table: int_invoice_customer, source_column: invoice_id}}
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "The customer who made the purchase."
+        config: {meta: {classification: public, entity_key: true, source_table: int_invoice_customer, source_column: customer_id}}
+        data_tests: [not_null]
+      - name: sales_month
+        description: "The year and month of the sale, written YYYY-MM."
+        config: {meta: {classification: public, source_table: int_invoice_customer, source_column: sales_month}}
+        data_tests: [not_null, {expect_column_values_to_match_regex: {arguments: {regex: '^[0-9]{4}-[0-9]{2}$'}}}]
+      - name: customer_country
+        description: "The country where the customer lives."
+        config: {meta: {classification: public, source_table: int_invoice_customer, source_column: customer_country}}
+        data_tests: [not_null]
+      - name: total_amount
+        description: "The amount charged on the invoice, in dollars. Confidential."
+        config: {meta: {classification: confidential, source_table: int_invoice_customer, source_column: total_amount}}
+        data_tests:
+          - not_null
+          - expect_column_values_to_be_between: {arguments: {min_value: 0, max_value: 1000}}
+          - expect_column_sum_to_equal_other_table: {arguments: {compare_model: ref('stg_invoice'), compare_column: total_amount}}

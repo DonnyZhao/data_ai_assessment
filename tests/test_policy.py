@@ -29,7 +29,7 @@ def test_a_public_question_runs_and_names_its_rule(ask) -> None:  # type: ignore
 
 @pytest.mark.parametrize(("sql", "rule"), [
     ("delete from fct_invoice", "R1"), ("drop view dim_customer", "R1"), ("select 1; select 2", "R1"),
-    ("update fct_invoice set total = 0", "R1"), ("copy dim_customer to 'x.csv'", "R1"), ("attach 'o.duckdb'", "R1"),
+    ("update fct_invoice set total_amount = 0", "R1"), ("copy dim_customer to 'x.csv'", "R1"), ("attach 'o.duckdb'", "R1"),
     ("select * from raw.raw_customer", "R2"), ("select * from policy.policy_controls", "R2"),
     ("select * from information_schema.tables", "R2"), ("select * from '/etc/passwd'", "R2"),
     ("select read_csv('/etc/passwd')", "R4"), ("select getenv('HOME')", "R4"),
@@ -46,8 +46,8 @@ def test_what_is_unsafe_or_unchecked_is_refused_with_its_rule(  # type: ignore[n
 
 
 @pytest.mark.parametrize("sql", [
-    "select sum(total) from fct_invoice", "select email from dim_customer", "select * from fct_invoice",
-    "select count(*) from fct_invoice where total > 20", "select first_name from dim_customer",
+    "select sum(total_amount) from fct_invoice", "select email_masked from dim_customer", "select * from fct_invoice",
+    "select count(*) from fct_invoice where total_amount > 20", "select first_name_masked from dim_customer",
 ])
 def test_touching_a_sensitive_column_is_held(ask, sql: str) -> None:  # type: ignore[no-untyped-def]
     """A6."""
@@ -70,7 +70,7 @@ def test_an_approver_may_ask(ask) -> None:  # type: ignore[no-untyped-def]
     ("intern", "delete from fct_invoice", "R8"),  # the role is checked first
     ("analyst", "delete from raw.raw_customer", "R1"),  # not read only before hidden tables
     ("analyst", "select read_csv('x') from raw.raw_customer", "R2"),  # tables before functions
-    ("analyst", "select getenv('x'), total from fct_invoice", "R4"),  # a refusal beats a hold
+    ("analyst", "select getenv('x'), total_amount from fct_invoice", "R4"),  # a refusal beats a hold
 ])
 def test_the_first_rule_that_applies_is_reported(ask, role: str, sql: str, rule: str) -> None:  # type: ignore[no-untyped-def]
     assert ask(sql, role=role).rule_id == rule
@@ -96,8 +96,8 @@ def test_every_function_on_the_allowed_list_is_allowed(ask, expression: str) -> 
 
 def test_a_column_without_a_tag_is_refused(bundle: dict) -> None:  # type: ignore[type-arg]
     views = copy.deepcopy(bundle["views"])
-    views["marts.dim_genre"]["name"]["classification"] = None
-    decision = decide("analyst", "select name from dim_genre", views, bundle["controls"])
+    views["marts.dim_genre"]["genre_name"]["classification"] = None
+    decision = decide("analyst", "select genre_name from dim_genre", views, bundle["controls"])
     assert (decision.outcome, decision.rule_id) == ("DENY", "R3")
 
 
@@ -111,7 +111,7 @@ def test_a_broken_or_empty_rule_set_refuses_everything(bundle: dict, rules: str)
 
 def test_every_decision_names_its_control_from_the_catalogue(ask, bundle: dict) -> None:  # type: ignore[type-arg]
     """A14."""
-    for sql, rule in [("select count(*) from dim_genre", "R7"), ("select sum(total) from fct_invoice", "R6"),
+    for sql, rule in [("select count(*) from dim_genre", "R7"), ("select sum(total_amount) from fct_invoice", "R6"),
                       ("delete from fct_invoice", "R1")]:
         decision = ask(sql)
         assert decision.rule_id == rule

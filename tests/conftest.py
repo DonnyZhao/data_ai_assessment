@@ -25,4 +25,11 @@ def settings(built: Settings, tmp_path: Path) -> Settings:
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
     """A copy of the dbt project that a test may break."""
-    return Path(shutil.copytree(ROOT / "dbt", tmp_path / "dbt"))
+    return Path(shutil.copytree(ROOT / "dbt", tmp_path / "dbt", ignore=shutil.ignore_patterns("target", "logs")))
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """A test that rebuilds a changed copy of the dbt project is slow; `./verify.sh fast` skips these."""
+    for item in items:
+        if "project" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.slow)
