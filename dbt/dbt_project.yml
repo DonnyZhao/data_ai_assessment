@@ -18,10 +18,16 @@ seeds:
       +column_types: {postal_code: varchar, phone: varchar, fax: varchar}
     raw_invoice:
       +column_types: {billing_postal_code: varchar, total: "decimal(10,2)"}
-    raw_invoiceline:
+    raw_invoice_line:
       +column_types: {unit_price: "decimal(10,2)"}
 models:
   governed_sql:
-    masked:
-      +schema: masked
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
       +materialized: view

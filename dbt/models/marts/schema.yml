@@ -1,0 +1,61 @@
+# Marts: the only layer queries may read. Column tags are the policy source; every column needs a classification.
+version: 2
+models:
+  - name: dim_customer
+    description: One row per customer.
+    columns:
+      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
+      - {name: first_name, config: {meta: {classification: personal, masking: redact}}}
+      - {name: last_name, config: {meta: {classification: personal, masking: redact}}}
+      - {name: company, config: {meta: {classification: public}}}
+      - {name: address, config: {meta: {classification: personal, masking: redact}}}
+      - {name: city, config: {meta: {classification: public}}}
+      - {name: state, config: {meta: {classification: public}}}
+      - {name: country, config: {meta: {classification: public}}}
+      - {name: postal_code, config: {meta: {classification: personal, masking: redact}}}
+      - {name: phone, config: {meta: {classification: personal, masking: redact}}}
+      - {name: fax, config: {meta: {classification: personal, masking: redact}}}
+      - {name: email, config: {meta: {classification: personal, masking: hash}}}
+      - {name: support_rep_id, config: {meta: {classification: public}}}
+  - name: fct_invoice
+    description: One row per sale.
+    columns:
+      - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
+      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null, {relationships: {arguments: {to: ref('dim_customer'), field: customer_id}}}]}
+      - {name: invoice_date, config: {meta: {classification: public}}}
+      - {name: billing_address, config: {meta: {classification: personal, masking: redact}}}
+      - {name: billing_city, config: {meta: {classification: public}}}
+      - {name: billing_state, config: {meta: {classification: public}}}
+      - {name: billing_country, config: {meta: {classification: public}}}
+      - {name: billing_postal_code, config: {meta: {classification: personal, masking: redact}}}
+      - {name: total, config: {meta: {classification: confidential}}}
+  - name: fct_invoice_line
+    description: One row per item sold.
+    columns:
+      - {name: invoice_line_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
+      - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [not_null]}
+      - {name: track_id, config: {meta: {classification: public}}}
+      - {name: unit_price, config: {meta: {classification: confidential}}}
+      - {name: quantity, config: {meta: {classification: confidential}}}
+  - name: dim_track
+    description: Product catalogue.
+    columns:
+      - {name: track_id, config: {meta: {classification: public}}, data_tests: [unique, not_null]}
+      - {name: name, config: {meta: {classification: public}}}
+      - {name: genre_id, config: {meta: {classification: public}}}
+      - {name: composer, config: {meta: {classification: public}}}
+      - {name: milliseconds, config: {meta: {classification: public}}}
+      - {name: unit_price, config: {meta: {classification: public}}}
+  - name: dim_genre
+    description: Product categories.
+    columns:
+      - {name: genre_id, config: {meta: {classification: public}}, data_tests: [unique, not_null]}
+      - {name: name, config: {meta: {classification: public}}}
+  - name: fct_sales
+    description: Sales with month and country, for reporting.
+    columns:
+      - {name: invoice_id, config: {meta: {classification: public, entity_key: true}}, data_tests: [unique, not_null]}
+      - {name: customer_id, config: {meta: {classification: public, entity_key: true}}}
+      - {name: sales_month, config: {meta: {classification: public}}}
+      - {name: country, config: {meta: {classification: public}}}
+      - {name: total, config: {meta: {classification: confidential}}}

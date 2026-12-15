@@ -4,9 +4,14 @@
 ```mermaid
 flowchart LR
     S[seeds: CSV files] -- dbt seed --> R[(raw)]
-    R -- dbt models: mask by tag, one transformation --> M[(masked)]
-    M -- publish step --> V[(serving: masked data only)]
+    R -- dbt --> S[staging stg_]
+    S --> I[intermediate int_]
+    S --> M[(marts dim_ fct_, masked by tag)]
+    I --> M
+    M -- publish step --> V[(serving: marts only)]
 ```
+
+Layers and names follow [docs/standards.md](../docs/standards.md); breaking them fails the load.
 
 `python -m governed_sql.pipeline` runs all of it: `dbt build` first, then it publishes the result.
 
@@ -18,14 +23,15 @@ No bank, customer or staff data is used. Customers stand in for customers, invoi
 
 | Table | Rows | Personal (masked) | Confidential (approval if row-level) |
 |---|---|---|---|
-| customer | 59 | name, email, phone, fax, address, postal code | |
-| invoice | 412 | billing address and postal code | total |
-| invoiceline | 2,240 | | unit price, quantity |
-| sales (derived) | 412 | | total |
-| track | 3,503 | | |
-| genre | 25 | | |
+| dim_customer | 59 | name, email, phone, fax, address, postal code | |
+| fct_invoice | 412 | billing address and postal code | total |
+| fct_invoice_line | 2,240 | | unit price, quantity |
+| fct_sales (derived) | 412 | | total |
+| dim_track | 3,503 | | |
+| dim_genre | 25 | | |
 
-`sales` is the one transformation: each invoice with its month and the customer's country.
+`int_invoice_customer` is the one transformation: each invoice with its month and the customer's country. `fct_sales`
+is that, masked. Each raw table has a `raw_` seed and a `stg_` staging view.
 
 ## Folders
 | Path | Holds |
@@ -34,8 +40,10 @@ No bank, customer or staff data is used. Customers stand in for customers, invoi
 | `seeds/ai_policy_reference.csv` | six controls exported from the owner's catalogue |
 | `seeds/policy_controls.csv` | each rule with its outcome, reason and control id |
 | `seeds/schema.yml` | a rule naming a missing control fails the build |
-| `models/masked/schema.yml` | **column tags: the policy source** |
-| `models/masked/*.sql` | one view per table |
+| `models/staging/` | `stg_*`: one typed view per raw table, never served |
+| `models/intermediate/` | `int_*`: joins and derived columns, never served |
+| `models/marts/schema.yml` | **column tags: the policy source** |
+| `models/marts/*.sql` | `dim_*` and `fct_*`: masked, the only layer served |
 | `macros/masked_select.sql` | masks from the tags; fails on an untagged column |
 | `tests/row_counts.sql` | the loaded sample has the expected size |
 

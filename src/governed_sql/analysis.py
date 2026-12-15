@@ -13,7 +13,7 @@ from sqlglot.optimizer.qualify import qualify
 from sqlglot.optimizer.scope import Scope, traverse_scope
 
 DIALECT = "duckdb"
-DEFAULT_SCHEMA = "masked"
+DEFAULT_SCHEMA = "marts"
 WRITES = (exp.DML, exp.DDL, exp.Drop, exp.Alter, exp.Command, exp.Into, exp.Copy, exp.Set, exp.Pragma, exp.Attach)
 # Constructs that can read a column without naming it, so they cannot be checked.
 OPAQUE = (exp.PositionalColumn, exp.Pivot, exp.TableColumn, exp.Columns, exp.Lambda, exp.Dot, exp.Placeholder,
@@ -21,7 +21,7 @@ OPAQUE = (exp.PositionalColumn, exp.Pivot, exp.TableColumn, exp.Columns, exp.Lam
 SAFE_AGGREGATES = (exp.Sum, exp.Avg, exp.Count)
 ARITHMETIC = (exp.Add, exp.Sub, exp.Mul, exp.Div, exp.Paren, exp.Cast, exp.Neg)
 
-Views = Mapping[str, Mapping[str, Mapping[str, Any]]]  # "masked.view" -> column -> tags
+Views = Mapping[str, Mapping[str, Mapping[str, Any]]]  # "marts.model" -> column -> tags
 
 
 class AnalysisError(Exception):

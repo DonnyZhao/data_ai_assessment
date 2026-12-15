@@ -11,16 +11,16 @@ from governed_sql.pipeline import BuildError, build
 
 def test_personal_data_is_masked(built: Settings) -> None:
     con = duckdb.connect(str(built.serving_db), read_only=True)
-    assert con.execute("select count(*) from masked.customer").fetchone() == (59,)
-    assert con.execute("select count(*) from masked.customer where email like '%@%'").fetchone() == (0,)
-    assert con.execute("select distinct first_name, last_name from masked.customer").fetchall() == [("***", "***")]
-    assert con.execute("select count(*) from masked.invoice where billing_address <> '***'").fetchone() == (0,)
+    assert con.execute("select count(*) from marts.dim_customer").fetchone() == (59,)
+    assert con.execute("select count(*) from marts.dim_customer where email like '%@%'").fetchone() == (0,)
+    assert con.execute("select distinct first_name, last_name from marts.dim_customer").fetchall() == [("***", "***")]
+    assert con.execute("select count(*) from marts.fct_invoice where billing_address <> '***'").fetchone() == (0,)
 
 
 def test_served_database_holds_only_masked_data(built: Settings) -> None:
     con = duckdb.connect(str(built.serving_db), read_only=True)
     schemas = con.execute("select distinct table_schema from information_schema.tables").fetchall()
-    assert schemas == [("masked",)]
+    assert schemas == [("marts",)]
 
 
 def break_seed(project: Path) -> None:
@@ -30,7 +30,7 @@ def break_seed(project: Path) -> None:
 
 
 def break_tag(project: Path) -> None:
-    schema = project / "models" / "masked" / "schema.yml"
+    schema = project / "models" / "marts" / "schema.yml"
     text = schema.read_text(encoding="utf-8")
     old = "{name: email, config: {meta: {classification: personal, masking: hash}}}"
     assert old in text
@@ -38,15 +38,15 @@ def break_tag(project: Path) -> None:
 
 
 def break_derived_model(project: Path) -> None:
-    model = project / "models" / "masked" / "sales.sql"
+    model = project / "models" / "intermediate" / "int_invoice_customer.sql"
     model.write_text(model.read_text(encoding="utf-8").replace("i.total\n", "i.total,\n    1 as surprise\n"),
                      encoding="utf-8")
 
 
 @pytest.mark.parametrize(("break_it", "message"), [
-    (break_seed, "Untagged column: genre.secret"),
-    (break_tag, "Missing or invalid tag: customer.email"),
-    (break_derived_model, "masked.sales"),
+    (break_seed, "Untagged column: dim_genre.secret"),
+    (break_tag, "Missing or invalid tag: dim_customer.email"),
+    (break_derived_model, "Untagged column: fct_sales.surprise"),
 ])
 def test_build_fails_closed(project: Path, tmp_path: Path, break_it, message: str) -> None:  # type: ignore[no-untyped-def]
     settings = Settings(state_dir=tmp_path / "state")
@@ -74,3 +74,33 @@ def test_a_rule_naming_an_unknown_control_fails_the_build(project: Path, tmp_pat
     with pytest.raises(BuildError, match="relationships_policy_controls_control_id"):
         build(settings, project)
     assert not settings.bundle.exists()
+
+
+def add_model(project: Path, folder: str, name: str, sql: str) -> None:
+    (project / "models" / folder / f"{name}.sql").write_text(sql + "\n", encoding="utf-8")
+
+
+STG, RAW, DIM = "{{ ref('stg_customer') }}", "{{ ref('raw_customer') }}", "{{ ref('dim_customer') }}"
+
+
+@pytest.mark.parametrize(("folder", "name", "source", "message"), [
+    ("marts", "orders", STG, "marts.orders: a marts model must start with dim_ or fct_"),
+    ("staging", "customer_clean", RAW, "staging.customer_clean: a staging model must start with stg_"),
+    ("intermediate", "customers", STG, "intermediate.customers: an intermediate model must start with int_"),
+    ("staging", "stg_bad", STG, "stg_bad: a staging model may only read raw seeds"),
+    ("marts", "dim_bad", RAW, "dim_bad: a marts model may only read staging or intermediate"),
+    ("intermediate", "int_bad", DIM, "int_bad: an intermediate model may only read staging or intermediate"),
+])
+def test_naming_and_layering_standard_is_enforced(
+        project: Path, tmp_path: Path, folder: str, name: str, source: str, message: str) -> None:
+    """The standard in docs/standards.md fails the build when broken."""
+    add_model(project, folder, name, f"select * from {source}")
+    with pytest.raises(BuildError, match=message):
+        build(Settings(state_dir=tmp_path / "state"), project)
+
+
+def test_the_layers_hold_the_expected_models(built: Settings) -> None:
+    manifest = json.loads((built.state_dir / "dbt-target" / "manifest.json").read_text(encoding="utf-8"))
+    found = {(n["schema"], n["name"]) for n in manifest["nodes"].values() if n["resource_type"] in ("model", "seed")}
+    assert ("raw", "raw_invoice_line") in found and ("staging", "stg_invoice_line") in found
+    assert ("intermediate", "int_invoice_customer") in found and ("marts", "fct_sales") in found

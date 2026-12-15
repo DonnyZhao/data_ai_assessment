@@ -1,0 +1,8 @@
+# Staging: typed copy of each raw table. Unmasked, so queries may never read it.
+version: 2
+models:
+  - {name: stg_customer, columns: [{name: customer_id, data_tests: [unique, not_null]}]}
+  - {name: stg_invoice, columns: [{name: invoice_id, data_tests: [unique, not_null]}]}
+  - {name: stg_invoice_line, columns: [{name: invoice_line_id, data_tests: [unique, not_null]}]}
+  - {name: stg_track, columns: [{name: track_id, data_tests: [unique, not_null]}]}
+  - {name: stg_genre, columns: [{name: genre_id, data_tests: [unique, not_null]}]}

@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import duckdb
 
@@ -31,20 +32,55 @@ def build(settings: Settings, project: Path = ROOT / "dbt") -> None:
     result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)  # noqa: S603
     if result.returncode != 0:
         raise BuildError(result.stdout + result.stderr)
-    _publish(settings, json.loads((target / "manifest.json").read_text(encoding="utf-8")))
+    manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
+    _check_standards(manifest)
+    _publish(settings, manifest)
+
+
+LAYERS = {  # schema -> (allowed name prefixes, article and label, schemas it may read)
+    "staging": (("stg_",), "a staging", "raw seeds", {"raw"}),
+    "intermediate": (("int_",), "an intermediate", "staging or intermediate", {"staging", "intermediate"}),
+    "marts": (("dim_", "fct_"), "a marts", "staging or intermediate", {"staging", "intermediate"}),
+}
+
+
+def _check_standards(manifest: dict[str, dict[str, dict[str, Any]]]) -> None:
+    """The naming and layering standard in docs/standards.md. Breaking it fails the load."""
+    nodes = manifest["nodes"]
+    problems: list[str] = []
+    for node in nodes.values():
+        kind, schema, name = node["resource_type"], node["schema"], node["name"]
+        if kind == "seed" and schema == "raw" and not name.startswith("raw_"):
+            problems.append(f"raw.{name}: a raw seed must start with raw_")
+        if kind != "model":
+            continue
+        if schema not in LAYERS:
+            problems.append(f"{schema}.{name}: a model must live in staging, intermediate or marts")
+            continue
+        prefixes, label, reads, allowed = LAYERS[schema]
+        if not name.startswith(prefixes):
+            problems.append(f"{schema}.{name}: {label} model must start with {' or '.join(prefixes)}")
+        if f"/{schema}/" not in "/" + node["original_file_path"].replace("\\", "/"):
+            problems.append(f"{schema}.{name}: the folder and the schema must match")
+        for parent_id in node["depends_on"]["nodes"]:
+            parent = nodes.get(parent_id)
+            if parent is not None and parent["schema"] not in allowed:
+                problems.append(f"{name}: {label} model may only read {reads} (it reads {parent['name']})")
+    if problems:
+        raise BuildError("Naming and layering standard broken: " + "; ".join(sorted(set(problems))))
 
 
 def _tags(manifest: dict[str, dict[str, dict[str, object]]]) -> dict[str, dict[str, dict[str, object]]]:
     views: dict[str, dict[str, dict[str, object]]] = {}
     for node in manifest["nodes"].values():
-        if node.get("resource_type") != "model" or node.get("schema") != "masked":
+        if node.get("resource_type") != "model" or node.get("schema") != "marts":
             continue
         columns: dict[str, dict[str, object]] = {}
         for name, column in node["columns"].items():  # type: ignore[attr-defined]
             meta = column.get("config", {}).get("meta") or column.get("meta") or {}
             columns[name.lower()] = {"classification": meta.get("classification"),
                                      "entity_key": bool(meta.get("entity_key"))}
-        views[f"masked.{node['name']}"] = columns
+        views[f"marts.{node['name']}"] = columns
     return views
 
 
@@ -56,7 +92,7 @@ def _publish(settings: Settings, manifest: dict[str, dict[str, dict[str, object]
     try:
         # The alias must match the file name, because dbt views name their catalog.
         con.execute(f"attach '{str(settings.build_db).replace(chr(39), chr(39) * 2)}' as build (read_only)")
-        con.execute("create schema masked")
+        con.execute("create schema marts")
         for view, columns in views.items():
             con.execute(f"create table {view} as select * from build.{view}")  # noqa: S608 - model names from dbt
             actual = {row[0].lower() for row in con.execute(f"describe {view}").fetchall()}
