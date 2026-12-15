@@ -2,105 +2,88 @@
 
 | | |
 |---|---|
-| Version | 1.3, **draft for the owner's review** |
+| Version | 2.0 |
 | Window | first commit 16:29, final commit by 19:29 (2026-12-15) |
-| Now | see the tracker below |
+| Now | phase 1 awaiting the owner's review |
 
-## Approach
-Join the whole path first, as thin as possible (phase 2), then add controls to it. This avoids running out of time
-with good parts and no working workflow.
-
+## Phases
 ```mermaid
 flowchart LR
     P0[0 Specify] --> P1[1 Load] --> P2[2 Ask] --> P3[3 Govern] --> P4[4 Operate] --> P5[5 Submit]
 ```
 
-## Tracker
-One piece per turn. Each is committed on its own, so it can be reviewed or redone without the others.
+States: **done** (committed and accepted), **review** (built, waiting for the owner), **next**, **to do**,
+**parked** (built early, not to be taken further yet).
 
-| Piece | What | State |
-|---|---|---|
-| 0 | requirements, spec, plan, design | committed, open to change |
-| 1 | load: seeds, masking, masked-only database | committed, **awaiting review** |
-| 1x | **one-off, part of load:** export the AI policy reference from EC2 | exported, not committed, **awaiting review** |
-| 2.1 | SQL analysis | committed early, parked until load is accepted |
-| 2.2 | rules in Cedar, linked to the policy reference | waits for load |
-| 2.3 | audit log | to do |
-| 2.4 | read-only run and single entry point | to do |
-| 2.5 | command line, saved questions, `make demo` | to do |
-| 3 | approval of suspected queries | to do |
-| 4 | status, logs, limits, runbook | to do |
-| 5 | evidence, fresh clone, submission | to do |
+## Working with a step
+Each step has its own files, command and check.
+- **To rerun it:** use its command.
+- **To change it:** name the step, for example "change 1.2". Its row here and its criteria in `spec.md` change first,
+  then the code, in a new commit. History is not rewritten.
+- A phase starts when the owner has accepted the one before it.
 
-**To revise a phase:** say which and what. Its section here and its criteria in `spec.md` change first, then the
-code, in a new commit. History is not rewritten.
+## Phase 0: specify
+| Step | What | Files | Check | State |
+|---|---|---|---|---|
+| 0.1 | requirements from the brief | `docs/requirements.md` | nothing in the brief missing | review |
+| 0.2 | workflow, rules, criteria | `docs/spec.md` | rules make sense for a bank | review |
+| 0.3 | architecture, threats, decisions | `evidence/design*.md`, `decisions.md` | clear on one page | review |
 
-## One-off step 1x: AI policy reference
-| | |
-|---|---|
-| Run by | the owner or the agent, once; never by a reviewer or CI |
-| Command | `scripts/export_policy_reference.sh`, with `POLICY_PSQL` set to a read-only `psql` command |
-| Output | `dbt/seeds/ai_policy_reference.csv` |
-| Done when | the owner has read the CSV and the rule mapping, and it is committed |
-| Refresh | run again, review the diff, commit |
+## Phase 1: load
+| Step | What | Files | Run | Check | State |
+|---|---|---|---|---|---|
+| 1.1 | load sample and policy data | `dbt/seeds/` | `make load-seed` | 7 seeds load | review |
+| 1.2 | mask by column tag | `models/masked/schema.yml`, `macros/masked_select.sql` | `make load-models` | 6 views build | review |
+| 1.3 | derived `sales` model | `models/masked/sales.sql` | `make load-models` | 412 rows | review |
+| 1.4 | data tests | `schema.yml`, `dbt/tests/` | `make load-test` | 16 pass | review |
+| 1.5 | rule and control catalogue | `seeds/policy_controls.csv` | `make load-seed` | 8 rules | review |
+| 1.6 | **one-off:** export the AI policy reference | `scripts/export_policy_reference.sh`, `seeds/ai_policy_reference.csv` | see below | owner reads CSV and `docs/policy-reference.md` | review, CSV not committed |
+| 1.7 | publish masked-only data and policy bundle | `src/governed_sql/pipeline.py` | `make build` | no raw table served | review |
+| 1.8 | rules name controls by id; a missing id fails the build (A16) | `policy_controls.csv`, `pipeline.py` | `make verify` | | to do, after 1.6 |
 
-## How every phase runs
-1. Tests written from the phase's acceptance criteria (`spec.md` section 11).
-2. Code, then `make verify`.
-3. Folder README, traceability and `agentic-workflow.md` updated in the same phase.
-4. Small commits, one working piece each.
-5. A short report. The owner reviews the commits while work continues.
+`make load-*` steps write the build database only. **Queries see changes after `make build`**, which runs 1.1 to 1.7.
+`make load-models` and `make load-test` need `make load-seed` first.
 
-## Phases
+**Step 1.6** is run by the owner or agent, never by a reviewer or CI:
+`POLICY_PSQL='<read-only psql command>' scripts/export_policy_reference.sh`, then review the diff and commit.
 
-### Phase 0: specify
-- **Delivers:** requirements, spec, plan, architecture, design detail, decisions, intent.
-- **Done when:** the owner accepts them.
-- **Review:** is the workflow right; are the rules right; is anything the brief asks missing.
+## Phase 2: ask
+| Step | What | Files | Check | Criteria | State |
+|---|---|---|---|---|---|
+| 2.1 | SQL analysis | `analysis.py` | `tests/test_analysis.py` | facts for A3-A6 | parked |
+| 2.2 | rules R1-R5, R7, R8 in Cedar | `rules.cedar`, `policy.py` | each rule has a refused example | A3-A5, A11, A14 | to do |
+| 2.3 | audit log | `store.py` | an edited record is detected | A8 | to do |
+| 2.4 | read-only run, one entry point | `executor.py`, `service.py` | audit not reachable by query | A1, A2, A15 | to do |
+| 2.5 | saved questions, command line, demo | `examples/`, `cli.py` | `make demo` answers one, refuses one | A1, A17 | to do |
 
-### Phase 1: load (built)
-- **Delivers:** seeds, masking by tag, derived `sales` model, dbt tests, control catalogue, masked-only database.
-- **Criteria:** A2 (masking), A9.
-- **Done when:** `make verify` passes (it does: 28 dbt results, 5 tests).
-- **Review:** `dbt/README.md`, `dbt/models/masked/schema.yml`, `dbt/seeds/policy_controls.csv`.
+## Phase 3: govern
+| Step | What | Files | Check | Criteria | State |
+|---|---|---|---|---|---|
+| 3.1 | hold suspected queries (R6) | `rules.cedar` | each row of spec 5.1 | A6 | to do |
+| 3.2 | approve, reject, expire, run once | `store.py`, `service.py`, `cli.py` | self-approval and changed SQL refused | A7 | to do |
 
-### Phase 2: ask
-- **Delivers, in commit order:** saved questions in `examples/`; SQL analysis; Cedar rules R1-R5, R7, R8; read-only
-  executor; SQLite audit chain; one entry point; command line; `make demo`.
-- **Criteria:** A1-A5, A8, A11, A14-A17.
-- **Tests first:** golden questions; hostile SQL (writes, base tables, file functions, hidden in subqueries and CTEs);
-  an edited audit record; a rule with no catalogue entry.
-- **Done when:** one question is answered and one refused, both recorded.
-- **Review:** the rules file, then the demo output.
+## Phase 4: operate
+| Step | What | Check | Criteria | State |
+|---|---|---|---|---|
+| 4.1 | log lines and `make status` | decision appears; status reports chain | A12 | to do |
+| 4.2 | settings and query limits | bad value stops; slow query is stopped | A13 | to do |
+| 4.3 | runbook `evidence/operate.md` | every failure in spec section 8 has a recovery | B7 | to do |
 
-### Phase 3: govern
-- **Delivers:** the row-level rule R6; approval lifecycle; approve, reject, run and list commands.
-- **Criteria:** A6, A7.
-- **Tests first:** each row of spec 5.1; self-approval, expiry, changed SQL, second use.
-- **Done when:** held, approved and run appear in the demo and audit log.
-- **Review:** spec 5.1 against the test list.
-
-### Phase 4: operate
-- **Delivers:** log lines, `make status`, settings tests, time and memory limits, `evidence/operate.md`.
-- **Criteria:** A12, A13.
-- **Done when:** every row of spec section 8 has a test or a stated gap.
-- **Review:** could someone who did not build it recover from a failure using `operate.md`?
-
-### Phase 5: submit
-- **Delivers:** `evidence/verify.md` with real output, final evidence pack, fresh-clone run, CI result.
-- **Criteria:** A10; every requirement has proof or a stated gap.
-- **Owner approves:** push, and making the repository public.
+## Phase 5: submit
+| Step | What | Check | State |
+|---|---|---|---|
+| 5.1 | `evidence/verify.md` with real output | states what was not tested | to do |
+| 5.2 | fresh clone, `make setup && make verify` | A10 | to do |
+| 5.3 | push and make public | **owner approves** | to do |
 
 ## Risks
-| Risk | Effect | Response |
-|---|---|---|
-| time runs out | no end-to-end workflow | phase 2 before anything optional |
-| Cedar library behaves differently than expected | rules blocked | try it first in phase 2; fall back to Python and record why |
-| the analysis misses a way to read a column | confidential data without approval | refuse unknown constructs; hostile cases; only masked data is served |
-| documents drift from code | reviewer misled | traceability updated in each phase |
-| EC2 export unavailable | rules lack real control ids | keep our own topics, marked `unverified`, and say so |
-| unverified control references | a claim a bank would reject | marked `unverified`; owner checks before publishing |
+| Risk | Response |
+|---|---|
+| time runs out before there is a working workflow | 2.2 to 2.5 come before anything optional |
+| the analysis misses a way to read a column | refuse unknown constructs; only masked data is served |
+| the Cedar library behaves unexpectedly | fall back to Python rules and record why |
+| unverified control references | marked and reviewed before publishing |
 
 ## If late
-Drop, in this order: time and memory limits, then `make status`, each stated as a gap. Never drop the workflow,
-approval, tests or evidence.
+Drop 4.2's query limits, then `make status`, each stated as a gap. Never drop the workflow, approval, tests or
+evidence.
