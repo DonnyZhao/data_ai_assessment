@@ -22,7 +22,7 @@ Data quality checks are dbt tests, listed in `docs/spec.md` section 4.1.
 A sample of music-store sales from the public Chinook database (MIT, see `NOTICE.md`). The customers are fictitious.
 No bank, customer or staff data is used. Customers stand in for customers, invoices for transactions.
 
-| Table | Rows | Personal (masked) | Confidential (approval if row-level) |
+| Table | Rows | Personal (masked; approval if used) | Confidential (approval if used) |
 |---|---|---|---|
 | dim_customer | 59 | name, email, phone, fax, address, postal code | |
 | fct_invoice | 412 | billing address and postal code | total |

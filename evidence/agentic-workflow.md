@@ -32,3 +32,8 @@ written inside the build window but is informed by that attempt; the sample data
   said to keep them and install the package too, taking the package list from the `dbt-demo` project. The agent found
   that `calogica/dbt_expectations` is deprecated and pinned the `metaplane` fork. One new test (missing packages) passed
   before any code was written, because dbt already refuses to run without them; it stays as a regression test.
+- The agent built a fine-grained R6 (aggregates allowed, individual values held) with about 60 lines of analysis and 35
+  tests, and advised against the owner's simpler rule because it would hold every revenue question. The owner decided:
+  "don't allow them touch sensitive field, or trigger a human-in-the-loop", then "keep simple". The agent removed the
+  aggregate code and tests and replaced them with one fact, the sensitive columns a query touches (decision D13). The
+  advice was about cost, not correctness, and the owner's call stands.

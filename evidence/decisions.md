@@ -94,3 +94,14 @@
 - **Alternatives:** filter rows in the service by role (looks like a control, but the database does not enforce it).
 - **Consequence:** every allowed caller sees all rows of the columns they may read. This is listed in the known limits.
 - **Raised by:** the owner.
+
+## D13. Touching a sensitive column holds the query
+- **Context:** the first rule for R6 let `sum`, `avg` and `count` on confidential columns run, and held only queries
+  that exposed individual values. It needed about 60 lines of analysis and 35 tests, and was hard to explain.
+- **Decision:** a query that touches any confidential or personal column, anywhere, is held for a second person.
+  A query on public columns only runs. Nothing else about the column's use is examined.
+- **Alternatives:** the aggregate exception (more precise, more code, more ways to be wrong); refusing outright
+  (no analyst could ask about sales at all).
+- **Consequence:** totals and revenue questions need approval, which is the point of the human step. The demo's allowed
+  questions use public columns, such as counts by country or genre. The aggregate code and its tests were removed.
+- **Raised by:** the owner ("keep simple"), who set the rule: do not touch sensitive fields, or a human decides.

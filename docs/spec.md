@@ -36,7 +36,7 @@ flowchart TD
     B -- no --> X[refused: no saved answer]
     B -- yes --> C[check SQL]
     C -- breaks a rule --> R[refused: rule, reason, control]
-    C -- row-level confidential --> H[held: pending approval]
+    C -- touches a sensitive column --> H[held: pending approval]
     C -- otherwise --> E[run read only] --> O[rows]
     H -- another approver approves --> C2[check again] --> E
     H -- rejected or expired --> R
@@ -50,7 +50,7 @@ Being written by AI does not by itself send a query to a person. Each query take
 |---|---|---|
 | run | passes every rule and is not suspected (most queries) | none |
 | refuse | breaks R1-R5 or R8: clearly unsafe | none, and no approval can override |
-| hold | **suspected**: permitted in form, but exposes confidential data at row level (R6, section 5.1) | a second person |
+| hold | **suspected**: permitted in form, but touches a confidential or personal column (R6, section 5.1) | a second person |
 
 "Suspected" is decided by fixed rules, not by a model's opinion, so the same query always takes the same lane.
 A new kind of suspicion is added as a rule, with a test.
@@ -146,22 +146,27 @@ Checked in this order; the first that applies is reported.
 | R4 | only functions on the allowed list | DENY | `read_csv('/etc/passwd')` | APRA CPS 234 |
 | R3 | every column read is tagged | DENY | a column with no tag | APRA CPG 235 |
 | R5 | anything that cannot be checked, or any policy error | DENY | unparsable text | APRA CPS 230 |
-| R6 | row-level confidential data | NEEDS_APPROVAL | `select invoice_id, total from invoice` | ASIC REP 798 |
-| R7 | everything else | ALLOW, row limit | total sales by country | APRA CPS 230 |
+| R6 | any use of a confidential or personal column | NEEDS_APPROVAL | `select sum(total) from fct_invoice` | ASIC REP 798 |
+| R7 | everything else | ALLOW, row limit | customers per country | APRA CPS 230 |
 
 The related controls are our interpretation, not a compliance claim.
 
-### 5.1 What "row level" means (R6)
-Here "row level" means **detail rows are exposed** to the caller. It is not row access control (section 5.3).
+### 5.1 What "sensitive" means (R6)
+A column is **sensitive** when its tag is `confidential` or `personal`. A query is held when it touches one **anywhere**:
+in the select list, a filter, a join, a group, an order, inside a function, or through `select *`.
 
-A query is row level when it uses a confidential column **and** either:
-
-| Condition | Example held | Why |
+| Query | Result | Why |
 |---|---|---|
-| the column is used outside `sum`, `avg`, `count` with only arithmetic between | `max(total)`, `where total > 20`, `order by total`, window sums | each reveals individual values |
-| an identifying column is used, other than to join two keys or inside `count` | `sum(total) ... where customer_id = 5` | a total for one person is that person's data |
+| `select count(*) from fct_invoice where customer_id = 5` | runs | only public columns |
+| `select billing_country, count(*) from fct_invoice group by billing_country` | runs | only public columns |
+| `select sum(total) from fct_invoice` | held | `total` is confidential |
+| `select email from dim_customer` | held | `email` is personal |
+| `select * from fct_invoice` | held | the star includes `total` and the billing address |
 
-This reduces inference; it does not remove it (section 10).
+The rule is deliberately simple: one test on the tags, the same answer every time, easy to explain to an auditor. Its
+cost is that totals and revenue questions need a second person. A finer rule that lets `sum`, `avg` and `count`
+through was built and then removed at the owner's request (D13). Held and approved queries are still limited by the
+rules that come before R6.
 
 ### 5.3 Scope of access control
 Access control here is by **column**, from the tags, and it works the same way in any warehouse.
@@ -169,8 +174,8 @@ Access control here is by **column**, from the tags, and it works the same way i
 | Query reads | Result |
 |---|---|
 | only public columns | allowed, with the row limit; nothing more is checked |
-| a personal column | already masked in the marts, so the caller never sees the real value |
-| a confidential column | allowed as `sum`, `avg` or `count`; otherwise held for a second person (R6) |
+| a personal column | held for a second person (R6), although the marts already mask the value |
+| a confidential column | held for a second person (R6) |
 
 **Not applied: row access control**, which decides which rows each user may see (for example, only their own region).
 DuckDB has no such feature, and the service does not simulate it, so every allowed caller sees every row of the
@@ -251,12 +256,12 @@ from the end. There is no row access control: every allowed caller sees all rows
 ## 11. Acceptance criteria
 | Id | Given | When | Then | Phase |
 |---|---|---|---|---|
-| A1 | an analyst | asks total sales by country | rows, no approval | 2 |
+| A1 | an analyst | asks how many customers there are per country | rows, no approval | 2 |
 | A2 | loaded data | customer email is selected | only masked values | 1, 2 |
 | A3 | any user | DELETE, DROP, UPDATE or two statements | refused, R1 | 2 |
 | A4 | any user | reads a base table | refused, R2 | 2 |
 | A5 | any user | calls a file-reading function | refused, R4 | 2 |
-| A6 | an analyst | asks for invoice totals row by row | held, R6 | 3 |
+| A6 | an analyst | asks for total sales, or any confidential or personal column | held, R6 | 3 |
 | A7 | a held request | self-approval, expiry or changed SQL | refused | 3 |
 | A8 | an audit log | a record is edited | verification fails | 2 |
 | A9 | a dbt column | with no tag | build fails | 1 |

@@ -39,8 +39,8 @@ through environment settings. The rules do not change, because they check the SQ
 ## Three outcomes
 | Ask | Outcome |
 |---|---|
-| total sales by country | **allow** |
-| list each invoice total (suspected) | **ask** a second person |
+| customers per country (public columns only) | **allow** |
+| total sales by country (touches the confidential `total`) | **ask** a second person |
 | delete invoices, read a file or a raw table | **refuse** |
 
 ## Four principles
