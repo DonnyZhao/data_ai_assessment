@@ -4,8 +4,10 @@ Order: decide (rules) -> run (only if allowed) -> record -> return. If the recor
 returned. Nothing outside this function reaches the data.
 """
 import dataclasses
+import hashlib
 import json
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,6 +17,10 @@ from governed_sql.executor import ExecutionError
 from governed_sql.policy import Decision, ai_call_controls, decide, decide_ai_call, decide_request
 from governed_sql.sources import Declined, SourceError, provider_sql, review_sql, saved_sql
 from governed_sql.store import Store
+
+
+class ApprovalError(Exception):
+    """An approval step was refused. The refusal is recorded."""
 
 
 class ServiceError(Exception):
@@ -32,18 +38,19 @@ class Answer:
     columns: tuple[str, ...] | None = None
     rows: list[tuple[Any, ...]] | None = None
     truncated: bool = False
+    approval_id: str = ""  # set when the query is held for a person
     sql: str = ""  # the SQL as submitted, so a person can see what was asked of the data
 
 
 class Service:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, clock: Callable[[], str] | None = None) -> None:
         if not (settings.serving_db.exists() and settings.bundle.exists()):
             raise ServiceError("The data is not loaded. Run: python -m governed_sql.pipeline")
         bundle = json.loads(settings.bundle.read_text(encoding="utf-8"))
         self.settings = settings
         self._views = bundle["views"]
         self._controls = bundle["controls"]
-        self.store = Store(settings.records_db)
+        self.store = Store(settings.records_db, clock=clock)
 
     def ask(self, user: str, role: str, sql: str, question_id: str | None = None,
             reviewed_against: str | None = None) -> Answer:
@@ -56,7 +63,15 @@ class Service:
             decision = self._review(decision, reviewed_against, sql, user, role)
         if decision.outcome != "ALLOW":
             self._record(user, role, question_id, sql, decision, decision.outcome)
-            return self._answer(question_id, decision)
+            answer = self._answer(question_id, decision)
+            if decision.outcome == "NEEDS_APPROVAL" and decision.sql:
+                approval_id = self.store.add_approval(
+                    requester=user, role=role, question_id=question_id, submitted_sql=sql, checked_sql=decision.sql,
+                    rule_id=decision.rule_id, ttl_seconds=self.settings.approval_ttl_seconds)
+                self._step("approval_requested", user, role, approval_id, "NEEDS_APPROVAL", decision.rule_id,
+                           decision.control_id, sql, decision.sql)
+                answer = dataclasses.replace(answer, approval_id=approval_id)
+            return answer
         assert decision.sql is not None
         try:
             result = executor.run(self.settings, decision.sql)
@@ -105,17 +120,17 @@ class Service:
         """The second model can only make an ALLOW stricter: a no, or no answer, holds it for a person."""
         blocked = self._gate(user, role, "review", self.settings.review_model, question, f"{question}\n{sql}")
         if blocked is not None:
-            return dataclasses.replace(decision, outcome="NEEDS_APPROVAL", rule_id="REVIEW", sql=None,
+            return dataclasses.replace(decision, outcome="NEEDS_APPROVAL", rule_id="REVIEW",
                                        reason=f"The reviewer was not called ({blocked.rule_id}: {blocked.reason}), "
                                               "so a person must look")
         try:
             review = review_sql(self.settings, self._views, question, sql)
         except SourceError as error:
-            return dataclasses.replace(decision, outcome="NEEDS_APPROVAL", rule_id="REVIEW", sql=None,
+            return dataclasses.replace(decision, outcome="NEEDS_APPROVAL", rule_id="REVIEW",
                                        reason=f"The reviewer gave no usable answer, so a person must look: {error}")
         if review.ok:
             return decision
-        return dataclasses.replace(decision, outcome="NEEDS_APPROVAL", rule_id="REVIEW", sql=None,
+        return dataclasses.replace(decision, outcome="NEEDS_APPROVAL", rule_id="REVIEW",
                                    reason=f"The reviewer doubts this SQL answers the question: {review.reason}")
 
     def _record(self, user: str, role: str, question_id: str, submitted: str, decision: Decision, outcome: str,
@@ -131,3 +146,84 @@ class Service:
                       decision.control_id, decision.control_name,
                       result.columns if result else None, result.rows if result else None,
                       result.truncated if result else False)
+
+    # --- approval: pending -> approved -> used, or rejected or expired (spec section 6)
+
+    def pending(self) -> list[dict[str, Any]]:
+        return self.store.pending()
+
+    def approve(self, approval_id: str, user: str, role: str) -> None:
+        request = self._open_request(approval_id, user, role, "approve", "pending")
+        self._decide(request, user, role, "approved", "approval_approved")
+
+    def reject(self, approval_id: str, user: str, role: str) -> None:
+        request = self._open_request(approval_id, user, role, "reject", "pending")
+        self._decide(request, user, role, "rejected", "approval_rejected")
+
+    def release(self, approval_id: str, user: str, role: str) -> Answer:
+        """Run an approved query once, for its requester, if its SQL is unchanged and the rules still allow it."""
+        request = self._open_request(approval_id, user, role, "release", "approved")
+        if user != request["requester"]:
+            raise self._refuse(request, user, role, "release", "Only the requester can release this query")
+        checked = str(request["checked_sql"])
+        if hashlib.sha256(checked.encode("utf-8")).hexdigest() != request["sql_hash"]:
+            raise self._refuse(request, user, role, "release", "The checked SQL has changed since it was approved")
+        again = decide(request["role"], checked, self._views, self._controls)
+        if again.outcome == "DENY" or again.sql != checked:
+            raise self._refuse(request, user, role, "release", "The rules no longer allow this SQL")
+        if not self.store.transition(approval_id, "approved", "used", None):
+            raise self._refuse(request, user, role, "release", "This request was already used")
+        question_id = request["question_id"] or approval_id
+        try:
+            result = executor.run(self.settings, checked)
+        except ExecutionError as error:
+            self._step("release", user, role, approval_id, "FAILED", request["rule_id"], again.control_id,
+                       request["submitted_sql"], checked, request["decided_by"])
+            return Answer(question_id, "FAILED", request["rule_id"], str(error), again.control_id, again.control_name,
+                          sql=request["submitted_sql"])
+        self._step("release", user, role, approval_id, "ALLOW", request["rule_id"], again.control_id,
+                   request["submitted_sql"], checked, request["decided_by"], len(result.rows))
+        reason = f"Released after approval by {request['decided_by']}"
+        released = self._answer(question_id, again, result, "ALLOW", reason)
+        return dataclasses.replace(released, rule_id=request["rule_id"], sql=request["submitted_sql"])
+
+    def _open_request(self, approval_id: str, user: str, role: str, action: str, needs: str) -> dict[str, Any]:
+        request = self.store.get_approval(approval_id)
+        if request is None:
+            raise ApprovalError("There is no such request")
+        if request["status"] in ("pending", "approved") and self.store.now() >= request["expires_at"]:
+            if self.store.transition(approval_id, request["status"], "expired", None):
+                self._step("approval_expired", user, role, approval_id, "DENY", request["rule_id"], None,
+                           request["submitted_sql"], request["checked_sql"])
+            raise self._refuse(request, user, role, action, "This request has expired")
+        if request["status"] != needs:
+            if needs == "approved":
+                used = request["status"] == "used"
+                message = "This request was already used" if used else "This request is not approved"
+            else:
+                message = "This request was already decided"
+            raise self._refuse(request, user, role, action, message)
+        return request
+
+    def _decide(self, request: dict[str, Any], user: str, role: str, target: str, event: str) -> None:
+        action = event.removeprefix("approval_")
+        if role != "approver":
+            raise self._refuse(request, user, role, action, "Only a user with the role approver can decide")
+        if user == request["requester"]:
+            raise self._refuse(request, user, role, action, "Nobody can decide their own request")
+        if not self.store.transition(request["id"], "pending", target, user):
+            raise self._refuse(request, user, role, action, "This request was already decided")
+        self._step(event, user, role, request["id"], target.upper(), request["rule_id"], None,
+                   request["submitted_sql"], request["checked_sql"], user)
+
+    def _refuse(self, request: dict[str, Any], user: str, role: str, action: str, message: str) -> ApprovalError:
+        self._step("approval_refused", user, role, request["id"], "DENY", "APPROVAL", None,
+                   request["submitted_sql"], request["checked_sql"])
+        return ApprovalError(f"{message} ({action})")
+
+    def _step(self, event: str, user: str, role: str, approval_id: str, decision: str, rule_id: str,
+              control_id: str | None, submitted: str, checked: str | None, approver: str | None = None,
+              row_count: int | None = None) -> None:
+        self.store.record(event=event, user=user, role=role, question_id=approval_id, submitted_sql=submitted,
+                          checked_sql=checked, decision=decision, rule_id=rule_id, control_id=control_id,
+                          approver=approver, row_count=row_count)

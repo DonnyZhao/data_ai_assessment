@@ -4,7 +4,7 @@
 |---|---|
 | Version | 2.1 |
 | Window | first commit 16:29, final commit by 19:29 (2026-12-15) |
-| Now | phase 1 done, steps 1.1 to 1.10; phase 2 next, awaiting the R4 function list |
+| Now | phases 1 and 2 accepted; phase 3 (approval) in progress |
 
 ## Phases
 ```mermaid
