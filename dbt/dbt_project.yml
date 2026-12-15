@@ -12,6 +12,8 @@ seeds:
     +schema: raw
     policy_controls:
       +schema: policy
+    ai_policy_reference:
+      +schema: policy
     raw_customer:
       +column_types: {postal_code: varchar, phone: varchar, fax: varchar}
     raw_invoice:
