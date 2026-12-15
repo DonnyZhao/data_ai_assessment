@@ -137,3 +137,13 @@
   above gets through).
 - **Consequence:** one more call and some false holds. Fail closed means a reviewer outage holds model-written answers.
 - **Raised by:** the owner.
+
+## D17. The guardrail reads the request, not only the SQL (R9)
+- **Context:** "Remove all invoices" came back as ALLOW. The model declined in its own way by writing a no-op SELECT, which
+  the rules rightly allowed. A guardrail that needs the model to behave is not a guardrail (owner).
+- **Decision:** rule R9 in Cedar refuses a request that opens with an order to change data, before any model is called.
+  Python supplies one fact (`asks_to_change_data`) from a fixed word list; Cedar decides. The model's `CANNOT_ANSWER` and
+  the optional reviewer remain as further lines, and R1 and the read-only executor still stop any write.
+- **Alternatives:** a model classifies intent (the thing we are guarding against); no check on words (what failed).
+- **Consequence:** a word list is not complete and refuses some harmless questions that start with those words.
+- **Raised by:** the owner.

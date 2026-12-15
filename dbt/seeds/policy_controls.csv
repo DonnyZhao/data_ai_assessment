@@ -7,3 +7,4 @@ R5,DENY,The query could not be checked,CPS230.CONTROLS-AI,loose
 R6,NEEDS_APPROVAL,A confidential or personal column needs a second person,ASIC.LICENSEE_GOV_GAP,weak
 R7,ALLOW,Allowed with a row limit,CPS230.CONTROLS-AI,loose
 R8,DENY,Your role may not ask questions,CPG235.ACCESS_CONTROLS,unverified
+R9,DENY,The request asks to change data; this service only reads,CPS234.IS_CONTROLS_DESIGN,unverified

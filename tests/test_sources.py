@@ -117,14 +117,31 @@ def test_a_model_that_cannot_answer_read_only_is_a_recorded_refusal(provider: Se
     import sqlite3  # noqa: PLC0415
 
     reply["content"] = text
-    answer = Service(provider).question("ana", "analyst", "Remove all invoices")
+    answer = Service(provider).question("ana", "analyst", "Make all the invoices disappear")
     assert (answer.outcome, answer.rule_id) == ("DENY", "SOURCE") and answer.rows is None
     assert "read-only" in answer.reason or "cannot" in answer.reason.lower()
     row = sqlite3.connect(provider.records_db).execute(
         "select decision, rule_id, submitted_sql from audit order by id desc").fetchone()
-    assert row[:2] == ("DENY", "SOURCE") and "Remove all invoices" in row[2]
+    assert row[:2] == ("DENY", "SOURCE") and "Make all the invoices disappear" in row[2]
 
 
 def test_the_prompt_tells_the_model_how_to_decline(provider: Settings) -> None:
     Service(provider).question("ana", "analyst", "How many customers are there?")
     assert "CANNOT_ANSWER" in json.dumps(seen[0]["body"])
+
+
+@pytest.mark.parametrize("question", ["Remove all invoices", "remove all invoice", "Please delete the customers"])
+def test_a_request_to_change_data_never_reaches_the_model(provider: Settings, question: str) -> None:
+    """R9. The model is not asked, so it cannot answer with a harmless-looking SELECT."""
+    import sqlite3  # noqa: PLC0415
+
+    reply["content"] = "select invoice_id from fct_invoice where 1 = 0"
+    answer = Service(provider).question("ana", "analyst", question)
+    assert (answer.outcome, answer.rule_id) == ("DENY", "R9") and answer.rows is None and answer.control_id
+    assert seen == []
+    row = sqlite3.connect(provider.records_db).execute("select decision, rule_id from audit order by id desc").fetchone()
+    assert row == ("DENY", "R9")
+
+
+def test_the_saved_source_refuses_it_the_same_way(settings: Settings) -> None:
+    assert Service(settings).question("ana", "analyst", "Remove all invoices.").rule_id == "R9"

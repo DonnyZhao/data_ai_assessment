@@ -72,3 +72,6 @@ written inside the build window but is informed by that attempt; the sample data
   is now told to reply `CANNOT_ANSWER: <reason>` instead of inventing a query; that is shown as a refusal (rule `SOURCE`)
   and written to the audit log. This depends on the model following the instruction; the optional reviewer is the second
   line, and a request to write data still cannot succeed because rule R1 and the read-only executor stand behind it.
+- The previous fix made the guardrail depend on the model replying `CANNOT_ANSWER`. The owner said the guardrail has to
+  work, meaning it must not need the model's cooperation. The agent added rule R9, which reads the words of the request
+  in Cedar before any model is called. The earlier "model declines" tests had to move to a request R9 cannot see.

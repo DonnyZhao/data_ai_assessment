@@ -62,7 +62,7 @@ def test_build_fails_closed(project: Path, tmp_path: Path, break_it, message: st
 
 def test_each_rule_carries_its_control(built: Settings) -> None:
     controls = json.loads(built.bundle.read_text(encoding="utf-8"))["controls"]
-    assert sorted(controls) == [f"R{n}" for n in range(1, 9)]
+    assert sorted(controls) == [f"R{n}" for n in range(1, 10)]
     assert controls["R2"]["control_id"] == "APP.11"
     assert controls["R2"]["framework_code"] == "AU_PRIVACY_APPS"
     assert all(c["control_name"] and c["source_url"] for c in controls.values())

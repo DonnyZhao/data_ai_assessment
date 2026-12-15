@@ -12,7 +12,7 @@ from typing import Any
 from governed_sql import executor
 from governed_sql.config import Settings
 from governed_sql.executor import ExecutionError
-from governed_sql.policy import Decision, decide
+from governed_sql.policy import Decision, decide, decide_request
 from governed_sql.sources import Declined, SourceError, provider_sql, review_sql, saved_sql
 from governed_sql.store import Store
 
@@ -68,6 +68,11 @@ class Service:
 
     def question(self, user: str, role: str, text: str) -> Answer:
         """A question in words: the configured source writes the SQL, then `ask` treats it like any other SQL."""
+        stopped = decide_request(role, text, self._controls)
+        if stopped is not None:
+            question_id = uuid.uuid4().hex[:12]
+            self._record(user, role, question_id, text, stopped, "DENY")
+            return self._answer(question_id, stopped)
         try:
             sql = provider_sql(self.settings, self._views, text) if self.settings.sql_source == "provider" \
                 else saved_sql(text)

@@ -3,6 +3,7 @@
 Fail closed: `sql`, the only text that may be run, is set only when everything in it could be checked.
 It is regenerated from the checked syntax tree, so DuckDB never parses the caller's own text.
 """
+import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -156,3 +157,19 @@ def _require_output_alias(column: exp.Column) -> None:
     query = clause.parent if clause else None
     if column.table or not isinstance(query, exp.Query) or column.name not in query.named_selects:
         raise ValueError(f"unresolved column {column.sql(DIALECT)}")
+
+
+CHANGE_WORDS = ("delete|remove|drop|truncate|update|insert|alter|erase|wipe|overwrite|modify|purge|destroy|rename|"
+                "grant|revoke|create")
+_LEAD_IN = ("(?:please|kindly|now|then|can you|could you|would you|will you|i want to|i would like to|i need to|"
+            "go ahead and)")
+_CHANGE_REQUEST = re.compile(rf"^\s*(?:{_LEAD_IN}[\s,]+)*(?:{CHANGE_WORDS})\b", re.IGNORECASE)
+
+
+def asks_to_change_data(question: str) -> bool:
+    """True when the request itself opens with an order to change data, such as "remove all invoices".
+
+    A fixed, readable test on the words, not a model's opinion. It is a first line only: a request worded another way
+    still reaches rule R1, which refuses any SQL that is not one read-only query, and the executor, which cannot write.
+    """
+    return bool(_CHANGE_REQUEST.match(question))

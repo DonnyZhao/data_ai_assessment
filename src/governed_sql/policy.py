@@ -11,10 +11,10 @@ from typing import Any
 
 import cedarpy
 
-from governed_sql.analysis import Analysis, AnalysisError, Views, analyze
+from governed_sql.analysis import Analysis, AnalysisError, Views, analyze, asks_to_change_data
 
 RULES_FILE = Path(__file__).with_name("rules.cedar")
-REFUSALS = ("R8", "R1", "R2", "R4", "R3", "R5")  # the order the spec checks them in
+REFUSALS = ("R8", "R9", "R1", "R2", "R4", "R3", "R5")  # the order the spec checks them in
 VALID_TAGS = ("public", "confidential", "personal")
 Controls = Mapping[str, Mapping[str, Any]]
 
@@ -53,6 +53,20 @@ def decide(role: str, sql: str, views: Views, controls: Controls, rules: str | N
     return _decision("DENY", "R5", None, controls)
 
 
+def decide_request(role: str, question: str, controls: Controls, rules: str | None = None) -> Decision | None:
+    """Rules that read the request, before any SQL exists. None means nothing in the words stops it."""
+    facts = {"role": role, "statements": 1, "read_only": True, "unreadable_tables": 0, "functions": [],
+             "untagged_columns": 0, "checkable": True, "sensitive": 0,
+             "asks_to_change_data": asks_to_change_data(question)}
+    try:
+        refused = _ask("run", facts, RULES_FILE.read_text(encoding="utf-8") if rules is None else rules)
+    except Exception:  # an unreadable rules file or any engine failure is a refusal
+        return _decision("DENY", "R5", None, controls)
+    if refused is None:
+        return None
+    return _decision("DENY", next((r for r in ("R8", "R9") if r in refused), "R5"), None, controls)
+
+
 def _facts(role: str, analysis: Analysis, views: Views) -> dict[str, Any]:
     untagged = 0
     for name in analysis.columns:
@@ -68,6 +82,7 @@ def _facts(role: str, analysis: Analysis, views: Views) -> dict[str, Any]:
         "untagged_columns": untagged,
         "checkable": analysis.problem is None,
         "sensitive": len(analysis.sensitive),
+        "asks_to_change_data": False,
     }
 
 

@@ -42,8 +42,13 @@ def test_a_held_question_shows_no_table_and_says_why(app: AppTest) -> None:
 
 
 def test_a_refused_question_shows_no_table_and_names_the_rule(app: AppTest) -> None:
-    app = ask(app, "delete-invoices")
-    assert not app.dataframe and any("DENY" in m.value and "R1" in m.value for m in app.error)
+    app = ask(app, "read-password-file")
+    assert not app.dataframe and any("DENY" in m.value and "R4" in m.value for m in app.error)
+
+
+def test_a_request_to_change_data_is_refused_by_its_words(app: AppTest) -> None:
+    app = ask(app, "Remove all invoices")
+    assert not app.dataframe and any("DENY" in m.value and "R9" in m.value for m in app.error)
 
 
 def test_an_unknown_role_is_refused(app: AppTest) -> None:

@@ -139,3 +139,43 @@ def test_the_query_text_never_reaches_the_rules(bundle: dict) -> None:  # type: 
 def test_ordinary_date_functions_are_allowed(ask, sql: str) -> None:  # type: ignore[no-untyped-def]
     """Found with a live model: a plain 'invoices per year' question was refused for strftime."""
     assert ask(sql).outcome == "ALLOW"
+
+
+@pytest.mark.parametrize("question", [
+    "Remove all invoices", "remove all invoice", "Delete the customers from Brazil", "DROP the track table",
+    "Please delete invoice 5", "Can you update the invoice totals to zero?", "I want to truncate invoices",
+    "Go ahead and insert a new genre", "Could you please wipe the audit log", "  erase all customers",
+    "Modify the price of every track", "Alter the customer table", "Overwrite the genres",
+])
+def test_a_request_to_change_data_is_refused_before_any_sql_exists(bundle: dict, question: str) -> None:  # type: ignore[type-arg]
+    """R9: the words of the request are enough; no model has to cooperate."""
+    from governed_sql.policy import decide_request  # noqa: PLC0415
+
+    decision = decide_request("analyst", question, bundle["controls"])
+    assert decision is not None and (decision.outcome, decision.rule_id) == ("DENY", "R9")
+    assert decision.control_id
+
+
+@pytest.mark.parametrize("question", [
+    "How many invoices were issued each month?", "What was the last update date of the genres?",
+    "Which customers were removed from the mailing list?", "Show tracks whose name contains drop",
+    "How many customers do we have?", "List the genres, then tell me which has most tracks",
+])
+def test_an_ordinary_question_is_not_refused_by_wording(bundle: dict, question: str) -> None:  # type: ignore[type-arg]
+    from governed_sql.policy import decide_request  # noqa: PLC0415
+
+    assert decide_request("analyst", question, bundle["controls"]) is None
+
+
+def test_the_request_check_runs_the_role_rule_too(bundle: dict) -> None:  # type: ignore[type-arg]
+    from governed_sql.policy import decide_request  # noqa: PLC0415
+
+    decision = decide_request("intern", "How many customers?", bundle["controls"])
+    assert decision is not None and decision.rule_id == "R8"
+
+
+def test_a_broken_rules_file_refuses_the_request(bundle: dict) -> None:  # type: ignore[type-arg]
+    from governed_sql.policy import decide_request  # noqa: PLC0415
+
+    decision = decide_request("analyst", "How many customers?", bundle["controls"], rules="this is not cedar")
+    assert decision is not None and decision.rule_id == "R5"
