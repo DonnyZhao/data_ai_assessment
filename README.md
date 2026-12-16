@@ -5,6 +5,8 @@
 AI can write SQL, but it cannot be trusted to run it. This project checks what a query would do before it touches
 data, then allows it, refuses it or asks a second person, and records the outcome.
 
+![End-to-end workflow: ETL, text-to-SQL and AI governance](docs/workflow.svg)
+
 ## Where the build stands
 | Stage | What it does | State |
 |---|---|---|
